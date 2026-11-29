@@ -46,7 +46,7 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
       const tag = `${path} ${scheme}`;
       ok(r.vp.includes("viewport-fit=cover"), `${tag} viewport-fit=cover`);
       ok(r.html === r.body, `${tag} html 바탕(${r.html}) = body 바탕(${r.body})`);
-      ok(r.tc === (scheme === "dark" ? "#0e0e0f" : "#f4f4f3"), `${tag} theme-color ${r.tc}`);
+      ok(r.tc === (scheme === "dark" ? "#0b0c0e" : "#ffffff"), `${tag} theme-color ${r.tc}`);
       ok(r.pad, `${tag} 아래 안전 영역 여백`);
       await pg.close();
     }
