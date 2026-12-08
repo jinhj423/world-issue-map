@@ -416,7 +416,7 @@ body.page .about + .theme { margin-left: 0; }
 .plain li a:hover { text-decoration: underline; }
 /* 모든 나라 목록 */
 .allc { list-style: none; margin: 0; padding: 0; }
-.allc li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto 5.2em; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.allc li { display: grid; grid-template-columns: 2.2em 28px minmax(0, 1fr) auto 5.2em; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .allc li:last-child { border-bottom: 0; }
 .allc .rn { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .allc .nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -425,11 +425,61 @@ body.page .about + .theme { margin-left: 0; }
 .allc .ix { font-weight: 600; font-variant-numeric: tabular-nums; }
 .allc .rt { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .allc .rt.up { color: var(--up); } .allc .rt.down { color: var(--down); }
-.allc .s { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.55; }
+.allc li[hidden] { display: none; }
+.allc .s { grid-column: 3 / -1; margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.55; }
 .rest { font-size: 14px; line-height: 1.9; color: var(--muted); }
 .rest a { color: var(--ink2); }
 .plain.legal li { display: block; padding: 10px 0; line-height: 1.7; color: var(--ink2); }
 .plain.legal li span { color: var(--muted); font-size: 13px; }
+
+/* 관심 나라 단추: 빈 별 → 누르면 채운 별(무채색) */
+.fav { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--spk); cursor: pointer; transition: color 120ms, background-color 120ms; }
+.fav:hover { color: var(--ink); background: var(--fill); }
+.fav svg, .favs .star { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.fav[aria-pressed="true"] { color: var(--ink); }
+.fav[aria-pressed="true"] svg { fill: currentColor; }
+.fav.lbl { display: inline-flex; gap: 6px; width: auto; height: 32px; padding: 0 12px 0 10px; margin-left: auto; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--ink2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.fav.lbl svg { width: 16px; height: 16px; }
+.fav.lbl[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+
+/* 홈: 내 관심 나라 띠 */
+.favs { padding: 12px 20px; }
+.favs.empty { padding: 10px 20px; }
+.fv-empty { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--muted); }
+.fv-empty a { color: var(--ink2); font-weight: 600; }
+.fv-empty .star { width: 16px; height: 16px; flex: none; }
+.fv-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+.fv-h h2 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.fv-h h2 .star { width: 16px; height: 16px; fill: currentColor; }
+.fv-h a { font-size: 13px; color: var(--muted); text-decoration: none; }
+.fv-h a:hover { color: var(--ink); }
+.fv { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 28px; }
+.fv li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.fv .nm { font-size: 14px; }
+.fv .nm .flag { width: 20px; height: 15px; }
+.fv-v { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.fv-v b { font-weight: 600; }
+.fv-v .rt { font-size: 13px; }
+.fv-s { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-all { display: block; margin-top: 8px; padding: 9px 0 1px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; font-weight: 600; color: var(--ink2); text-decoration: none; }
+.more-all::after { content: " →"; }
+.more-all:hover { color: var(--ink); }
+
+/* 모든 나라: 찾기·정렬·지역 도구줄(내리면 위에 붙는다) */
+.lst { padding-top: 22px; }
+.lhead h1 { font-size: 26px; font-weight: 600; }
+.lhead .lead { color: var(--ink2); margin-top: 6px; font-size: 15px; line-height: 1.6; max-width: 70ch; }
+.ltools { position: sticky; top: 0; z-index: 5; display: grid; gap: 10px; margin: 16px -22px 0; padding: 12px 22px 10px; background: var(--card); border-bottom: 1px solid var(--line); }
+.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lsearch { display: flex; flex: 1 1 260px; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); transition: border-color 120ms; }
+.lsearch:focus-within { border-color: var(--acc); }
+.lsearch svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; }
+.lsearch input { width: 100%; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--ink); }
+.lsearch input::placeholder { color: var(--muted); }
+.ltools .seg button { padding: 6px 12px; }
+.rchips small { margin-left: 3px; font-size: 11.5px; opacity: 0.65; }
+.lcount { margin: 0; font-size: 12px; color: var(--muted); }
+.lnone { padding: 18px 0 6px; color: var(--muted); font-size: 14px; }
 .prose h1 { font-size: 26px; font-weight: 600; }
 .prose .lead { color: var(--ink2); margin-top: 6px; font-size: 16px; }
 .prose h2 { font-size: 17px; margin: 24px 0 8px; }
@@ -484,6 +534,16 @@ body.page .about + .theme { margin-left: 0; }
   .cal li { grid-template-columns: 80px 44px minmax(0, 1fr); }
   .cal .imp { grid-column: 3; justify-self: start; }
   .prose h1 { font-size: 22px; }
+  .tabs a { padding: 5px 10px; }
+  .lhead h1 { font-size: 22px; }
+  .ltools { margin: 14px -16px 0; padding: 10px 16px 8px; }
+  .lsearch input { font-size: 16px; } /* 아이폰이 글자 입력 때 확대하지 않게 */
+  .ltools .seg { flex: 1 1 100%; }
+  .ltools .seg button { flex: 1; }
+  .allc li { grid-template-columns: 1.9em 26px minmax(0, 1fr) auto 4.6em; gap: 2px 8px; }
+  .favs, .favs.empty { padding: 10px 16px; }
+  .fv { grid-template-columns: minmax(0, 1fr); }
+  .dh .fav.lbl { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -510,4 +570,18 @@ body.page .about + .theme { margin-left: 0; }
   .dash > .brief { padding-right: 0; }
   .dcol { padding: 0; border-left: 0; border-top: 1px solid var(--line); margin-top: 28px; padding-top: 26px; flex-basis: 100%; }
   .kc { padding: 14px 12px; }
+}
+
+/* 2026-12-08 모든 나라·관심 나라: 위의 '네모 틀 걷어 내기' 규칙에 맞춘다(상자 대신 선과 여백) */
+.wrap > .favs { margin-top: 0; padding: 14px 0 !important; border-top: 0 !important; border-bottom: 1px solid var(--line); }
+.wrap > .favs.empty { padding: 10px 0 !important; }
+.ltools { margin: 18px 0 0; padding: 12px 0 10px; }
+.lsearch { background: none; border: 0; border-bottom: 1px solid var(--line2); border-radius: 0; padding: 0 2px; }
+.lsearch:focus-within { border-color: var(--acc); }
+.fav.lbl { border: 0; padding: 0 4px; height: 32px; color: var(--ink2); }
+.fav.lbl:hover { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.fav.lbl[aria-pressed="true"] { background: none; color: var(--ink); }
+.more-all { border-top: 0; margin-top: 0; padding: 4px 0 8px; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) {
+  .ltools { margin: 14px 0 0; padding: 10px 0 8px; }
 }

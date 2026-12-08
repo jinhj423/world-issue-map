@@ -248,6 +248,24 @@
     box.hidden = false;
     box.innerHTML = `<div class="kb-h">${flag("KR")}<h2 id="h-kr">한국은 지금</h2><span class="kb-n">${rk >= 0 ? `${rk + 1}위` : "순위 밖"} <b class="${upDown(c[CFG.r])}">${rtxt(c[CFG.r])}</b></span></div><p class="kb-t">${ai && ai.s ? esc(ai.s) : "AI 요약을 준비하는 중입니다."}</p><a class="kb-go" href="/c/kr/">한국 페이지</a>`;
   }
+  // 내 관심 나라(public/fav.js가 이 기기에 저장): 홈 위쪽 한 줄 띠. 없으면 고르는 법만 짧게.
+  const STAR = `<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.62l-5.1 2.68.98-5.68L3.75 9.6l5.7-.83z"/></svg>`;
+  function renderFavs() {
+    const box = $("#favs");
+    if (!box || !P) return;
+    const l = (self.WPFav ? self.WPFav.list() : []).filter((i) => P.meta[i]);
+    box.hidden = false;
+    box.classList.toggle("empty", !l.length);
+    if (!l.length) {
+      box.innerHTML = `<p class="fv-empty">${STAR}<span>자주 보는 나라를 <a href="/c/">모든 나라</a>나 나라 페이지에서 ☆로 고르면 여기에 고정됩니다.</span></p>`;
+      return;
+    }
+    box.innerHTML = `<div class="fv-h"><h2>${STAR}내 관심 나라</h2><a href="/c/?reg=fav">편집</a></div><ul class="fv">${l.map((iso) => {
+      const c = P.countries[iso], ai = B && (B.countries || {})[iso];
+      const v = c ? `<span class="fv-v"><b>${c[CFG.key]}</b><span class="rt ${upDown(c[CFG.r])}">${rtxt(c[CFG.r])}</span></span>` : `<span class="fv-v"><span class="rt">기사 적음</span></span>`;
+      return `<li data-iso="${iso}">${cname(iso)}${v}${ai && ai.s ? `<p class="fv-s">${esc(ai.s)}</p>` : ""}</li>`;
+    }).join("")}</ul>`;
+  }
   // 평소보다 크게 늘어난 곳: 배수 막대 + 늘어난 사건과 기사 수 한 줄
   function renderSurge() {
     const xs = surgeList().slice(0, 6), ol = $("#surge");
@@ -421,6 +439,7 @@
     renderAlert();
     renderBrief();
     renderKorea();
+    renderFavs();
     fitCols();
   }
   // 세계에서 있었던 일(위키백과 Portal:Current events, CC BY-SA 4.0)
@@ -503,16 +522,7 @@
   }
 
   // 나라 찾기 — 공식 이름·옛 이름·흔한 줄임말도 찾는다
-  const ALIAS = {
-    KR: ["대한민국", "남한", "코리아", "korea", "south korea", "republic of korea", "rok"], KP: ["북조선", "조선민주주의인민공화국", "north korea", "dprk"],
-    US: ["미합중국", "아메리카", "usa", "america", "united states of america"], GB: ["잉글랜드", "브리튼", "대영제국", "uk", "britain", "england"],
-    TR: ["터키", "튀르키예", "turkey", "turkiye"], CN: ["중화인민공화국", "중공", "prc"], TW: ["중화민국", "roc"], JP: ["일본국", "nippon"],
-    RU: ["러시아연방", "russian federation"], ZA: ["남아공", "남아프리카"], CD: ["민주콩고", "콩고민주공화국", "drc", "dr congo"], CG: ["콩고공화국"],
-    AE: ["uae", "에미리트"], SA: ["사우디", "ksa"], MM: ["버마", "burma"], CI: ["아이보리코스트", "ivory coast"], SZ: ["스와질란드", "swaziland"],
-    CZ: ["체코공화국", "czechia"], MK: ["마케도니아", "macedonia"], TL: ["티모르레스테", "동티모르"], NL: ["홀란드", "holland"], VA: ["교황청", "바티칸시국"],
-    GE: ["그루지야"], BY: ["벨로루시", "belorussia"], IR: ["페르시아", "persia"], VN: ["베트남사회주의공화국"], LA: ["라오"], KH: ["캄보디아왕국"],
-    PS: ["팔레스타인", "가자", "gaza", "웨스트뱅크"], IL: ["이스라엘국"], DE: ["독일연방공화국"], FR: ["프랑스공화국"], NZ: ["뉴질랜드"],
-  };
+  const ALIAS = self.WP_ALIAS || {}; // public/alias.js
   function initSearch() {
     const q = $("#q"), ul = $("#sugg");
     let items = [], at = -1;
@@ -594,6 +604,7 @@
     renderRank();
     paintMap();
     renderPins();
+    renderFavs();
     if (first) { renderKpis(); renderBrief(); renderKorea(); renderMoves(); renderAlert(); renderMultiples(); renderCal(); }
     fitCols();
   }
@@ -639,6 +650,8 @@
       bindGo($("#surge"));
       bindGo($("#risk"));
       bindGo($("#alerts"));
+      bindGo($("#favs"));
+      addEventListener("wp-fav", renderFavs);
       $("#chips").addEventListener("click", (e) => {
         const b = e.target.closest("[data-cat]");
         if (!b || b.dataset.cat === cat) return;

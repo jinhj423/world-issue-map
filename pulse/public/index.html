@@ -21,14 +21,17 @@
 <script src="/vendor/map.js" defer></script>
 <script src="/theme.js" defer></script>
 <script src="/pwa.js" defer></script>
+<script src="/alias.js" defer></script>
+<script src="/fav.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body data-ed="general">
 <header class="top"><div class="bar">
   <a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a>
-  <nav class="tabs" aria-label="판 고르기">
+  <nav class="tabs" aria-label="화면 고르기">
     <a href="/" data-ed="general">일반</a>
     <a href="/invest/" data-ed="invest">투자자</a>
+    <a href="/c/">모든 나라</a>
   </nav>
   <div class="search" role="search">
     <label>
@@ -52,6 +55,8 @@
     <div class="kc"><span class="kl">평소보다 가장 크게 늘어난 곳</span><span class="kv">받는 중</span></div>
     <div class="kc"><span class="kl">가장 많이 다룬 분야</span><span class="kv">받는 중</span></div>
   </section>
+
+  <section class="card favs full" id="favs" aria-label="내 관심 나라" hidden></section>
 
   <div class="dash full">
     <section class="card brief" id="brief" aria-labelledby="h-brief">
@@ -78,6 +83,7 @@
       <div class="ch"><h2 id="h-rank">지금 많이 다루는 나라</h2><span class="hint" id="rank-hint">지수, 평소 대비</span></div>
       <ol class="rank" id="rank"><li class="state">순위를 받는 중</li></ol>
       <button type="button" class="more" id="more" hidden>순위 더 보기</button>
+      <a class="more-all" href="/c/">모든 나라 보기 · 찾기 · 지역별</a>
     </section>
     <section class="card kband" id="korea" aria-labelledby="h-kr" hidden></section>
     </div>

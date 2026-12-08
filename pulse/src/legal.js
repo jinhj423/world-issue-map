@@ -20,6 +20,7 @@ export const PROVIDERS = [
 // 브라우저에 남기는 것(쿠키는 쓰지 않는다)
 export const STORAGE = [
   { key: "wp-theme", where: "브라우저 로컬 저장소", what: "밝은 화면·어두운 화면 선택", keep: "직접 지우기 전까지 이 기기에만 남고 서버로 보내지 않습니다." },
+  { key: "wp-fav", where: "브라우저 로컬 저장소", what: "관심 나라로 고른 나라 목록(나라 코드만)", keep: "직접 지우기 전까지 이 기기에만 남고 서버로 보내지 않습니다." },
   { key: "서비스 워커 저장소", where: "브라우저 캐시", what: "앱으로 설치했거나 인터넷이 끊겼을 때 보여 줄 화면 파일·국기·지도 그림", keep: "새 버전이 나오면 옛 저장본을 지웁니다. 개인정보는 들어 있지 않습니다." },
 ];
 
@@ -39,7 +40,7 @@ export function privacyBody(email) {
 <ul class="plain legal">${PROVIDERS.map((p) => `<li><div><b>${esc(p.name)}</b> — ${esc(p.role)}<br><span>전달되는 정보: ${esc(p.data)}</span><br><span>보관: ${esc(p.keep)}</span></div></li>`).join("")}</ul>
 <p>월드펄스는 이 정보로 방문자를 알아보거나 따로 모아 두지 않고, 다른 곳에 팔거나 넘기지 않습니다. 이 업체들의 서버는 미국 등 국외에 있을 수 있습니다.</p>
 <h2>3. 브라우저에 저장하는 것</h2>
-<p>월드펄스는 쿠키를 만들지 않습니다. 아래 두 가지만 이 기기 브라우저에 저장합니다.</p>
+<p>월드펄스는 쿠키를 만들지 않습니다. 아래 세 가지만 이 기기 브라우저에 저장합니다.</p>
 <ul class="plain legal">${STORAGE.map((s) => `<li><div><b>${esc(s.key)}</b> (${esc(s.where)}) — ${esc(s.what)}<br><span>${esc(s.keep)}</span></div></li>`).join("")}</ul>
 <p>브라우저 설정의 사이트 데이터 삭제로 언제든 지울 수 있습니다.</p>
 <h2>4. 광고와 방문 통계</h2>
