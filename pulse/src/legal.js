@@ -3,7 +3,7 @@
 // (test/legal.test.mjs가 목록에 없는 주소·저장 키를 찾으면 실패한다). 법률 자문이 아니며 운영자가 승인한 글이다.
 import { esc } from "./seo.js";
 
-export const LAST_UPDATED = "2026년 12월 8일";
+export const LAST_UPDATED = "2026년 12월 9일";
 
 // 방문자 정보가 닿는 곳(origins는 코드에 나오는 주소)
 export const PROVIDERS = [
