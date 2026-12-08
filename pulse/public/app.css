@@ -682,3 +682,15 @@ body.page .about + .theme { margin-left: 0; }
 
 .ci-c small { color: var(--muted); }
 .shr { max-width: 560px; margin-top: 6px; }
+
+/* 머리 탭 다섯 칸(분야별·날짜별 추가, 2026-12-09): 휴대폰에선 탭만 한 줄을 통째로 쓴다 */
+@media (max-width: 760px) {
+  .brand { margin-right: auto; }
+  .tabs { order: 4; width: 100%; margin-right: 0; }
+  .tabs a { flex: 1; text-align: center; padding: 6px 4px; }
+}
+/* 날짜별 기록 아래 RSS 안내 */
+.rssn p { margin: 6px 0 0; color: var(--ink2); font-size: 13.5px; line-height: 1.6; }
+.rss-u { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.rss-u > span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--ink); word-break: break-all; }
+.rss-u .share { padding: 0; text-decoration: underline; text-underline-offset: 4px; }

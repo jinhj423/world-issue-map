@@ -206,6 +206,9 @@ async function homePage(req, env, ed) {
 const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/t/">분야별</a> · <a href="/d/">날짜별 기록</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
 
 // 나라·목록·안내 페이지의 공통 틀. robots로 검색 제외, ld로 구조화 데이터를 붙인다.
+// 머리 탭(public/index.html과 같은 순서·이름 — test/nav.test.mjs)
+const TABS = [["/", "일반"], ["/invest/", "투자자"], ["/c/", "모든 나라"], ["/t/", "분야별"], ["/d/", "날짜별"]];
+
 function shell(req, env, title, desc, body, canonical, { status = 200, robots = "", ld = [], scripts = [] } = {}) {
   const origin = originOf(req, env);
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -215,7 +218,7 @@ function shell(req, env, title, desc, body, canonical, { status = 200, robots = 
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="월드펄스"><meta name="mobile-web-app-capable" content="yes"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/app.css"><script src="/theme.js" defer></script><script src="/pwa.js" defer></script><script src="/fav.js" defer></script><script src="/share.js" defer></script><link rel="alternate" type="application/rss+xml" title="월드펄스 날짜별 세계 이슈" href="/feed.xml">${scripts.map((x) => `<script src="${x}" defer></script>`).join("")}</head><body class="page">
-<header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="화면 고르기"><a href="/">일반</a><a href="/invest/">투자자</a><a href="/c/"${canonical === "/c/" ? ' aria-current="page"' : ""}>모든 나라</a></nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
+<header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="화면 고르기">${TABS.map(([h, l]) => `<a href="${h}"${canonical === h ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
 <main class="wrap">${body}</main>
 <footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>${FOOT_LINKS}</footer>
 </body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
@@ -378,8 +381,9 @@ async function dayIndex(req, env) {
   const title = "날짜별 세계 이슈 기록 | 월드펄스", desc = "그날 전 세계 언론이 많이 다룬 일을 AI가 정리한 브리핑과 많이 다룬 나라를 날짜별로 모았습니다.";
   const rows = keys.map((d) => `<li><a href="/d/${d}/"><span class="di-d">${+d.slice(5, 7)}.${d.slice(8, 10)} <small>${dow(d)}</small></span><span class="di-t">${esc((days[d].items[0] || {}).t || "")}</span><span class="di-n">${days[d].items.length}줄</span></a></li>`).join("");
   const body = `${crumbsNav(trail)}
-<section class="card prose"><h1>날짜별 세계 이슈 기록</h1><p class="lead">그날 마지막으로 정리한 AI 브리핑과 많이 다룬 나라입니다. 하루가 지날 때마다 한 줄씩 쌓입니다. <a href="/feed.xml">RSS로 구독</a></p></section>
-<section class="card"><ol class="dindex">${rows || `<li class="state">아직 기록이 없습니다.</li>`}</ol></section>`;
+<section class="card prose"><h1>날짜별 세계 이슈 기록</h1><p class="lead">그날 마지막으로 정리한 AI 브리핑과 많이 다룬 나라입니다. 하루가 지날 때마다 한 줄씩 쌓입니다.</p></section>
+<section class="card"><ol class="dindex">${rows || `<li class="state">아직 기록이 없습니다.</li>`}</ol></section>
+<section class="card rssn"><h2 class="subh">RSS로 받아 보기</h2><p>Feedly·Inoreader 같은 RSS 앱에 아래 주소를 넣으면 새 날짜 기록이 올라올 때마다 앱에서 받아 볼 수 있습니다. 주소를 브라우저에서 바로 열면 앱용 코드가 보입니다.</p><p class="rss-u"><span>${esc(origin)}/feed.xml</span><button type="button" class="share copy" data-url="/feed.xml" data-copy aria-label="RSS 주소 복사하기"><span>주소 복사</span></button></p></section>`;
   return shell(req, env, title, desc, body, "/d/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/d/", "CollectionPage", title, desc, p && p.asof)] });
 }
 
