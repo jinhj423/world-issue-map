@@ -406,6 +406,30 @@ body.page .about { margin-left: auto; }
 body.page .about + .theme { margin-left: 0; }
 .crumb { justify-self: start; font-size: 14px; font-weight: 600; color: var(--ink2); text-decoration: none; padding: 4px 2px; }
 .crumb:hover { color: var(--acc); }
+/* 경로 표시(월드펄스 › 모든 나라 › 나라) — 구조화 데이터 BreadcrumbList와 같은 내용 */
+.crumbs { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); padding: 4px 2px; }
+.crumbs a { color: var(--ink2); font-weight: 600; text-decoration: none; }
+.crumbs a:hover { color: var(--acc); }
+.crumbs [aria-current] { color: var(--ink); font-weight: 600; }
+.plain li > span:first-child .flag { width: 20px; height: 15px; margin-right: 8px; vertical-align: -2px; }
+.plain li a { color: var(--ink); text-decoration: none; }
+.plain li a:hover { text-decoration: underline; }
+/* 모든 나라 목록 */
+.allc { list-style: none; margin: 0; padding: 0; }
+.allc li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto 5.2em; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.allc li:last-child { border-bottom: 0; }
+.allc .rn { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.allc .nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.allc .nm a { color: var(--ink); font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.allc .nm a:hover { text-decoration: underline; }
+.allc .ix { font-weight: 600; font-variant-numeric: tabular-nums; }
+.allc .rt { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.allc .rt.up { color: var(--up); } .allc .rt.down { color: var(--down); }
+.allc .s { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.55; }
+.rest { font-size: 14px; line-height: 1.9; color: var(--muted); }
+.rest a { color: var(--ink2); }
+.plain.legal li { display: block; padding: 10px 0; line-height: 1.7; color: var(--ink2); }
+.plain.legal li span { color: var(--muted); font-size: 13px; }
 .prose h1 { font-size: 26px; font-weight: 600; }
 .prose .lead { color: var(--ink2); margin-top: 6px; font-size: 16px; }
 .prose h2 { font-size: 17px; margin: 24px 0 8px; }

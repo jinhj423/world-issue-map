@@ -1,6 +1,9 @@
 // 월드펄스 Worker — 자료 중계와 서버에서 그리는 페이지(나라·방법과 출처·sitemap).
 // 자료: 같은 저장소 pulse-data 브랜치(GitHub Actions '월드펄스 수집'이 15분 단위 GDELT 파일로 만든다).
 // 비밀값·D1 없음. 공개 저장소의 raw 주소를 60초 메모해 쓴다.
+import { privacyBody, termsBody } from "./legal.js";
+import { esc, clip, originOf, isThin, rankedCountries, neighbors, robotsTxt, sitemapXml, shareTags, ldScript, siteNodes, breadcrumb, pageNode, crumbsNav, health } from "./seo.js";
+
 const REPO = "jinhj423/world-issue-map";
 const RAW = `https://raw.githubusercontent.com/${REPO}/pulse-data/`;
 const FILES = new Set(["pulse.json", "detail.json", "calendar.json", "news.json", "brief.json"]);
@@ -22,7 +25,6 @@ async function data(name) {
   }
 }
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => (n == null ? "없음" : Number(n).toLocaleString("ko-KR"));
 // 받침에 따라 조사(을/를, 이/가)를 붙인다
 const josa = (w, a, b) => { const c = (w || "").charCodeAt((w || "").length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? a : b); };
@@ -157,16 +159,21 @@ async function homePage(req, env, ed) {
   const e = ED[ed];
   const top = p && p.rank[e.rank] && p.rank[e.rank][0];
   const topName = top ? (p.meta[top] || {}).ko : null;
-  const title = ed === "invest" ? "투자자가 볼 세계 이슈 | 월드펄스 투자자판" : "세계가 많이 다룬 이슈 | 월드펄스";
+  const title = ed === "invest" ? "투자자가 볼 세계 이슈 — 시장 보도 지수 | 월드펄스 투자자판" : "오늘의 세계 이슈 — AI 브리핑과 나라별 보도 지수 | 월드펄스";
   const lead = hasW ? br.world.items[0].t : "";
-  const desc = lead ? `${clockKo(p.asof)} 기준 오늘 세계 언론이 많이 다룬 일: ${lead}` : topName ? `${clockKo(p.asof)} 기준 ${e.rankT} 1위는 ${topName}입니다. GDELT 전 세계 기사 수로 15분마다 다시 셉니다.` : e.lead;
+  const desc = clip(lead ? `${clockKo(p.asof)} 기준 오늘 세계 언론이 많이 다룬 일: ${lead}` : topName ? `${clockKo(p.asof)} 기준 ${e.rankT} 1위는 ${topName}입니다. GDELT 전 세계 기사 수로 15분마다 다시 셉니다.` : e.lead, 155);
+  const origin = originOf(req, env);
+  const ld = ldScript([...siteNodes(origin), pageNode(origin, e.path, "WebPage", title, desc, p && p.asof)]);
   const rw = new HTMLRewriter()
+    .on("head", { element(el) { el.append(ld, { html: true }); } })
+    .on('meta[property="og:url"]', { element(el) { el.setAttribute("content", origin + e.path); } })
+    .on('meta[property="og:image"]', { element(el) { el.setAttribute("content", `${origin}/og.png`); } })
     .on("body", { element(el) { el.setAttribute("data-ed", ed); } })
     .on("title", { element(el) { el.setInnerContent(title); } })
     .on('meta[name="description"]', { element(el) { el.setAttribute("content", desc); } })
     .on('meta[property="og:title"]', { element(el) { el.setAttribute("content", title); } })
     .on('meta[property="og:description"]', { element(el) { el.setAttribute("content", desc); } })
-    .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", new URL(e.path, req.url).href); } })
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute("href", origin + e.path); } })
     .on("#h-board", { element(el) { el.setInnerContent(day + e.h1); } })
     .on("#h-map", { element(el) { el.setInnerContent(e.mapT); } })
     .on("#h-rank", { element(el) { el.setInnerContent(e.rankT); } })
@@ -185,17 +192,22 @@ async function homePage(req, env, ed) {
   return new Response(out.body, { status: 200, headers: h });
 }
 
-function shell(req, title, desc, body, canonical, status = 200) {
+// 바닥글 링크 줄 — public/index.html 바닥글과 같아야 한다(test/worker.test.mjs가 확인)
+const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
+
+// 나라·목록·안내 페이지의 공통 틀. robots로 검색 제외, ld로 구조화 데이터를 붙인다.
+function shell(req, env, title, desc, body, canonical, { status = 200, robots = "", ld = [] } = {}) {
+  const origin = originOf(req, env);
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(new URL(canonical, req.url).href)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta name="theme-color" content="#FFFFFF">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin + canonical)}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${shareTags(origin, canonical, robots)}<meta name="theme-color" content="#FFFFFF">${ld.length ? ldScript(ld) : ""}
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("wp-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="월드펄스"><meta name="mobile-web-app-capable" content="yes"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/app.css"><script src="/theme.js" defer></script><script src="/pwa.js" defer></script></head><body class="page">
 <header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="판 고르기"><a href="/">일반</a><a href="/invest/">투자자</a></nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
 <main class="wrap">${body}</main>
-<footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p><p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a></p></footer>
+<footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>${FOOT_LINKS}</footer>
 </body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
 }
 
@@ -209,17 +221,25 @@ function bars7(days, vals, asof) {
 <div class="axis axis7">${days.map((d, i) => `<span>${i === days.length - 1 ? "오늘" : `${+d.slice(8)}일`}</span>`).join("")}</div>`;
 }
 
-async function countryPage(req, iso) {
+async function countryPage(req, env, iso) {
   const [p, d, nws, br] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json")]);
-  if (!p) return shell(req, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/", 503);
+  if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/", { status: 503, robots: "noindex" });
   const m = p.meta[iso];
-  if (!m) return shell(req, "없는 나라 | 월드펄스", "월드펄스에 없는 나라 코드입니다.", `<section class="card prose"><h1>없는 나라 코드입니다</h1><p class="lead">주소를 확인하거나 <a href="/">전체 순위</a>에서 나라를 골라 주세요.</p></section>`, "/", 404);
+  if (!m) return shell(req, env, "없는 나라 | 월드펄스", "월드펄스에 없는 나라 코드입니다.", `<section class="card prose"><h1>없는 나라 코드입니다</h1><p class="lead">주소를 확인하거나 <a href="/c/">모든 나라</a>에서 나라를 골라 주세요.</p></section>`, "/c/", { status: 404, robots: "noindex" });
   const c = p.countries[iso];
   const name = m.ko;
-  const back = `<a class="crumb" href="/?c=${iso}">전체 순위로</a>`;
+  const path = `/c/${iso.toLowerCase()}/`;
+  const trail = [["월드펄스", "/"], ["모든 나라", "/c/"], [name, null]];
+  const back = crumbsNav(trail);
+  const origin = originOf(req, env);
+  const robots = isThin(p, br, iso) ? "noindex,follow" : "";
+  const nb = neighbors(p, iso);
+  const nbHTML = `<section class="card"><h2 class="subh">순위가 가까운 나라</h2><ol class="plain">${nb.map((x) => `<li><span>${flag(x)}<a href="/c/${x.toLowerCase()}/">${koName(p, x)}</a></span><span class="v">보도 지수 ${p.countries[x].g}</span></li>`).join("")}</ol><p class="note"><a href="/c/">모든 나라 보도 지수 보기</a></p></section>`;
   if (!c) {
-    return shell(req, `${name} | 월드펄스`, `${josa(name, "을", "를")} 다룬 최근 24시간 전 세계 기사 수와 분야`,
-      `${back}<section class="card"><div class="dh">${flag(iso, false)}<h1>${esc(name)}</h1></div><p class="dsent">최근 24시간 동안 ${esc(josa(name, "을", "를"))} 다룬 기사가 적어 지수를 매기지 않았습니다.</p></section>`, `/c/${iso.toLowerCase()}/`);
+    const title = `${name} 뉴스 보도 흐름 | 월드펄스`, desc = `${josa(name, "을", "를")} 다룬 최근 24시간 전 세계 기사 수와 분야`;
+    return shell(req, env, title, desc,
+      `${back}<section class="card"><div class="dh">${flag(iso, false)}<h1>${esc(name)}</h1></div><p class="dsent">최근 24시간 동안 ${esc(josa(name, "을", "를"))} 다룬 기사가 적어 지수를 매기지 않았습니다.</p></section>${nbHTML}`, path,
+      { robots, ld: [breadcrumb(origin, trail), pageNode(origin, path, "WebPage", title, desc, p.asof)] });
   }
   const gi = p.rank.general.indexOf(iso), ii = p.rank.invest.indexOf(iso);
   const cats = Object.entries(c.c || {}).sort((a, b) => b[1] - a[1]);
@@ -269,11 +289,35 @@ async function countryPage(req, iso) {
     <div><h2 class="subh">많이 다룬 언론</h2>${list(det.src, "건")}</div>
     <div class="artsbox">${det.a.length ? `<details class="artsd"><summary>최근 기사 원문 링크 ${det.a.length}개</summary>${arts}</details>` : `<h2 class="subh">최근 기사</h2>${arts}`}<p class="note">기사 제목은 언론사 저작물이라 싣지 않고 원문으로 연결합니다.</p></div>
   </div>
-</section>`;
-  return shell(req, `${name} 보도 지수 | 월드펄스`, sent.slice(0, 150), body, `/c/${iso.toLowerCase()}/`);
+</section>
+${nbHTML}`;
+  const ai = br && (br.countries || {})[iso];
+  const title = ai ? `${name} 뉴스 이슈 요약 · 보도 지수 | 월드펄스` : `${name} 뉴스 보도 흐름 · 보도 지수 | 월드펄스`;
+  const desc = clip(ai && ai.s ? `${ai.s} ${clockKo(p.asof)} 기준 24시간 기사 ${fmt(c.n)}건${c.r != null ? `, 평소의 ${c.r.toFixed(1)}배` : ""}.` : sent, 155);
+  return shell(req, env, title, desc, body, path, { robots, ld: [breadcrumb(origin, trail), pageNode(origin, path, "WebPage", title, desc, p.asof)] });
 }
 
-function aboutPage(req) {
+// 모든 나라 목록(허브) — 나라 페이지마다 홈에서 두 번 안에 닿게 한다
+async function hubPage(req, env) {
+  const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
+  if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/c/", { status: 503, robots: "noindex" });
+  const origin = originOf(req, env);
+  const trail = [["월드펄스", "/"], ["모든 나라", null]];
+  const list = rankedCountries(p);
+  const rows = list.map((iso, k) => {
+    const c = p.countries[iso], ai = br && (br.countries || {})[iso];
+    return `<li><span class="rn">${k + 1}</span><span class="nm">${flag(iso)}<a href="/c/${iso.toLowerCase()}/">${koName(p, iso)}</a></span><span class="ix">${c.g}</span><span class="rt ${upDown(c.r)}">${rtxt(c.r)}</span>${ai && ai.s ? `<p class="s">${esc(ai.s)}</p>` : ""}</li>`;
+  }).join("");
+  const rest = Object.keys(p.meta).filter((i) => !p.countries[i]).sort((a, b) => p.meta[a].ko.localeCompare(p.meta[b].ko, "ko"));
+  const title = "모든 나라 보도 지수와 AI 요약 | 월드펄스";
+  const desc = `${clockKo(p.asof)} 기준 ${list.length}개 나라를 최근 24시간 전 세계 기사 수로 매긴 보도 지수 순서로 보여 줍니다. 나라마다 AI가 쓴 한 줄 요약을 함께 싣습니다.`;
+  const body = `${crumbsNav(trail)}
+<section class="card prose"><h1>모든 나라</h1><p class="lead">${esc(clockKo(p.asof))} 기준, 최근 24시간 전 세계 언론 기사로 매긴 보도 지수 순서입니다. 숫자는 0~100 보도 지수, 옆은 평소 대비 변화입니다.</p></section>
+<section class="card"><ol class="allc">${rows}</ol>${rest.length ? `<h2 class="subh gap">기사가 적어 지수를 매기지 않은 나라</h2><p class="rest">${rest.map((i) => `<a href="/c/${i.toLowerCase()}/">${koName(p, i)}</a>`).join(" · ")}</p>` : ""}<p class="note">한 줄 요약은 그 나라를 다룬 기사 제목과 위키백과 사건을 Claude(AI)가 읽고 새로 쓴 문장이라 틀릴 수 있습니다. <a href="/about/">세는 방법과 출처</a></p></section>`;
+  return shell(req, env, title, desc, body, "/c/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/c/", "CollectionPage", title, desc, p.asof)] });
+}
+
+function aboutPage(req, env) {
   const body = `
 <section class="card prose">
 <h1>방법과 출처</h1>
@@ -312,14 +356,23 @@ function aboutPage(req) {
 <h2>주의</h2>
 <p>보도량 통계이며 투자 권유가 아닙니다. 기사 수가 많다는 것은 많이 다뤄진다는 뜻일 뿐, 좋고 나쁨을 뜻하지 않습니다.</p>
 </section>`;
-  return shell(req, "방법과 출처 | 월드펄스", "월드펄스가 기사를 세는 방법, 보도 지수 계산, 자료 출처", body, "/about/");
+  const title = "방법과 출처 | 월드펄스", desc = "월드펄스가 기사를 세는 방법, 보도 지수 계산, AI 요약 방식과 자료 출처";
+  const origin = originOf(req, env);
+  return shell(req, env, title, desc, body, "/about/", { ld: [breadcrumb(origin, [["월드펄스", "/"], ["방법과 출처", null]]), pageNode(origin, "/about/", "AboutPage", title, desc)] });
 }
 
-async function sitemap(req) {
-  const p = await data("pulse.json");
-  const o = new URL(req.url).origin;
-  const urls = ["/", "/invest/", "/about/", ...(p ? Object.keys(p.countries).map((i) => `/c/${i.toLowerCase()}/`) : [])];
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${o}${u}</loc></url>`).join("")}</urlset>`, { headers: { "content-type": "application/xml" } });
+async function sitemap(req, env) {
+  const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
+  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
+}
+
+// 슬래시 없는 주소·옛 주소는 정규 주소로 보낸다(같은 화면이 두 주소로 잡히지 않게)
+const CANON = { "/invest": "/invest/", "/about": "/about/", "/index.html": "/", "/c": "/c/", "/privacy": "/privacy/", "/terms": "/terms/" };
+function canonRedirect(url) {
+  let to = CANON[url.pathname];
+  const m = url.pathname.match(/^\/c\/([A-Za-z]{2})\/?$/);
+  if (!to && m && url.pathname !== `/c/${m[1].toLowerCase()}/`) to = `/c/${m[1].toLowerCase()}/`;
+  return to ? Response.redirect(new URL(to + url.search, url).href, 301) : null;
 }
 
 export default {
@@ -334,13 +387,23 @@ export default {
       if (!v) return new Response(JSON.stringify({ error: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } });
       return new Response(JSON.stringify(v), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60" } });
     }
-    if (path === "/" || path === "/index.html") return homePage(req, env, "general");
-    if (path === "/invest" || path === "/invest/") return homePage(req, env, "invest");
-    const m = path.match(/^\/c\/([a-z]{2})\/?$/);
-    if (m) return countryPage(req, m[1].toUpperCase());
-    if (path === "/about" || path === "/about/") return aboutPage(req);
-    if (path === "/sitemap.xml") return sitemap(req);
-    if (path === "/robots.txt") return new Response(`User-agent: *\nAllow: /\nSitemap: ${url.origin}/sitemap.xml\n`, { headers: { "content-type": "text/plain" } });
+    const rd = canonRedirect(url);
+    if (rd) return rd;
+    if (path === "/") return homePage(req, env, "general");
+    if (path === "/invest/") return homePage(req, env, "invest");
+    if (path === "/c/") return hubPage(req, env);
+    const m = path.match(/^\/c\/([a-z]{2})\/$/);
+    if (m) return countryPage(req, env, m[1].toUpperCase());
+    if (path === "/about/") return aboutPage(req, env);
+    if (path === "/privacy/") return shell(req, env, "개인정보처리방침 | 월드펄스", "월드펄스가 접속 정보를 어디에 어떻게 전달하고 브라우저에 무엇을 저장하는지", privacyBody(env.CONTACT_EMAIL), "/privacy/");
+    if (path === "/terms/") return shell(req, env, "이용약관 | 월드펄스", "월드펄스 이용 조건, 정보의 성격, 저작권과 출처", termsBody(env.CONTACT_EMAIL), "/terms/");
+    if (path === "/sitemap.xml") return sitemap(req, env);
+    if (path === "/robots.txt") return new Response(robotsTxt(originOf(req, env)), { headers: { "content-type": "text/plain" } });
+    if (path === "/health") {
+      const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
+      const h = health(p, br, Date.now());
+      return new Response(JSON.stringify(h.body), { status: h.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+    }
     return env.ASSETS.fetch(req);
   },
 };

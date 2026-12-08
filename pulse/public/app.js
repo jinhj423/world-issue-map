@@ -572,7 +572,8 @@
   function renderHead() {
     if (!P) return;
     for (const a of document.querySelectorAll(".tabs a")) if (a.dataset.ed === ED) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-    document.title = ED === "invest" ? "투자자가 볼 세계 이슈 | 월드펄스 투자자판" : "세계가 많이 다룬 이슈 | 월드펄스";
+    // worker.js homePage의 제목과 같게 둔다
+    document.title = ED === "invest" ? "투자자가 볼 세계 이슈 — 시장 보도 지수 | 월드펄스 투자자판" : "오늘의 세계 이슈 — AI 브리핑과 나라별 보도 지수 | 월드펄스";
     $("#h-board").textContent = `${+P.asof.slice(5, 7)}월 ${+P.asof.slice(8, 10)}일, ${CFG.h1}`;
     $("#h-map").textContent = CFG.mapT;
     $("#lead").textContent = CFG.lead;

@@ -1,0 +1,37 @@
+// 테스트용 작은 가짜 자료: 기사 많은 KR·US(AI 요약 있음), 기사 적은 FJ(AI 요약 없음), 자료 없는 TV(meta만 있음).
+export const ASOF = "2026-12-08T22:00+09:00";
+const days = ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08"];
+const country = (n, g) => ({ n, b: Math.round(n / 1.1), r: 1.1, g, i: Math.round(n / 2), ib: 10, ir: 1.0, gi: g, t: -0.2, dt: 0.1,
+  c: { conflict: Math.round(n / 3), politics: Math.round(n / 4) }, h: [1, 3, 2, 5], hi: [1, 2], s: [5, 6, 7, 8, 9, 10, n], si: [1, 2, 3, 4, 5, 6, 7], e: [["talks", 20, 1.6, 10]], ra: [], rs: 50 });
+
+export const pulse = {
+  v: 1, updated: "2026-12-08T22:44+09:00", asof: ASOF, baseline_days: 7, days,
+  cats: { conflict: "분쟁·안보", politics: "정치·선거" }, general_cats: ["conflict", "politics"], invest_cats: ["politics"],
+  evk: { talks: "회담" }, evd: { talks: "정상·장관 회담" }, ev_days: 7,
+  global: { n: 50000, c: { conflict: 9000, politics: 7000 } },
+  rank: { general: ["US", "KR", "FJ"], invest: ["US", "KR"], surge: ["KR"], risk: [], alert: [] },
+  countries: { US: country(20000, 90), KR: country(6000, 62), FJ: country(12, 3) },
+  meta: { US: { ko: "미국", en: "United States" }, KR: { ko: "한국", en: "South Korea" }, FJ: { ko: "피지", en: "Fiji" }, TV: { ko: "투발루", en: "Tuvalu" } },
+  source: "GDELT",
+};
+
+export const brief = {
+  v: 4, at: "2026-12-08T21:54+09:00", asof: ASOF,
+  countries: {
+    KR: { s: "한국에서 사이버 공격 보도가 이어졌습니다.", pts: ["공장 가동이 멈췄다는 보도가 나왔습니다."], k: ["사이버 공격"], m: 25 },
+    US: { s: "미국 의회 예산 협상 보도가 많았습니다.", pts: [], k: [], m: 25 },
+  },
+  world: { items: [{ t: "호르무즈 해협 유조선 피격 보도가 이어졌습니다.", c: ["US"], k: "분쟁·안보" }, { t: "한국 사이버 공격 보도.", c: ["KR"], k: "과학·기술" }] },
+};
+
+export const detail = { countries: { KR: { p: [["lee", 3]], l: [["seoul", 5]], src: [["yna.co.kr", 9]], a: [] } }, ev: {} };
+export const news = { days: [] };
+
+// data()가 부르는 raw 주소를 가짜 자료로 바꿔 준다. now를 주면 Date.now도 그 시각으로 고정한다.
+export function mockFetch(files = { "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news }) {
+  globalThis.fetch = async (u) => {
+    const name = String(u).split("/").pop();
+    if (!(name in files)) return new Response("no", { status: 404 });
+    return new Response(JSON.stringify(files[name]), { headers: { "content-type": "application/json" } });
+  };
+}
