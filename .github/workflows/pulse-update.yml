@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p pulse-out
           if git fetch -q --depth=1 origin pulse-data 2>/dev/null; then
-            for f in state.json pulse.json detail.json calendar.json news.json ko.json brief.json; do
+            for f in state.json pulse.json detail.json calendar.json news.json ko.json brief.json week.json hist.json; do
               git show "origin/pulse-data:$f" > "pulse-out/$f" 2>/dev/null || rm -f "pulse-out/$f"
             done
           fi
@@ -58,6 +58,8 @@ jobs:
           [ -f pulse-out/news.json ] && cp pulse-out/news.json "$d"/
           [ -f pulse-out/ko.json ] && cp pulse-out/ko.json "$d"/
           [ -f pulse-out/brief.json ] && cp pulse-out/brief.json "$d"/
+          [ -f pulse-out/week.json ] && cp pulse-out/week.json "$d"/
+          [ -f pulse-out/hist.json ] && cp pulse-out/hist.json "$d"/
           cd "$d"
           git init -q -b pulse-data
           git config user.name "pulse-bot"

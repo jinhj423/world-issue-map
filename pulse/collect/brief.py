@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import translate as TR  # noqa: E402
+import weekly as WK  # noqa: E402
 
 KST = ZoneInfo("Asia/Seoul")
 WAIT = timedelta(hours=2)
@@ -144,6 +145,14 @@ def main():
     if world:
         outj["world"] = world
     bp.write_text(json.dumps(outj, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    # 날짜별 기록(hist.json): 나라 페이지 '최근 7일 흐름'이 그날의 마지막 요약을 보여 준다(날짜는 24시간 창이 끝난 한국 날짜)
+    hp = out / "hist.json"
+    try:
+        old_h = json.loads(hp.read_text("utf-8")) if hp.exists() else None
+    except ValueError:
+        old_h = None
+    hp.write_text(json.dumps(WK.update_hist(old_h, res, str(data.get("asof") or now.isoformat())[:10]),
+                             ensure_ascii=False, separators=(",", ":")), "utf-8")
     (out / ".changed").write_text("1")
     print(f"AI 요약: 나라 {len(cs)}곳 중 {len(res)}곳, 세계 브리핑 {len((world or {}).get('items', []))}줄")
 

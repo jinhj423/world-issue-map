@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent.parent / "scripts")]
 import countries as C  # noqa: E402
 import events as E  # noqa: E402
+import weekly as WK  # noqa: E402
 import themes as T  # noqa: E402
 import translate as TR  # noqa: E402
 import wiki as W  # noqa: E402
@@ -527,6 +528,13 @@ def build(st: State, out: Path):
         "source": {"name": "GDELT Project", "url": "https://www.gdeltproject.org/"},
     }
     (out / "pulse.json").write_text(json.dumps(pulse, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    # 최근 7일 흐름(나라 페이지): 날짜별로 두드러진 사건 종류. 기사 수는 pulse.json의 s(같은 7일).
+    week = {"asof": pulse["asof"], "days": days7, "countries": {}}
+    for iso in cs:
+        ev = [WK.day_events(st.ed, st.egd, iso, d, ecomp) for d in days7]
+        if any(ev):
+            week["countries"][iso] = {"e": ev}
+    (out / "week.json").write_text(json.dumps(week, ensure_ascii=False, separators=(",", ":")), "utf-8")
 
     # 나라 상세: 최근 25시간 인물·장소·출처, 최근 기사 주소
     det = {}

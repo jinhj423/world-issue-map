@@ -216,18 +216,37 @@ function shell(req, env, title, desc, body, canonical, { status = 200, robots = 
 </body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
 }
 
-function bars7(days, vals, asof) {
-  const W = 700, H = 150, max = Math.max(1, ...vals), gap = 18, bw = (W - gap * 6) / 7;
-  const bars = vals.map((v, i) => {
-    const bh = Math.max(2, (v / max) * (H - 8)), x = i * (bw + gap), y = H - bh, r = Math.min(4, bh / 2);
-    return `<path class="bar7${i === vals.length - 1 ? " now" : ""}" d="M${x},${H}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${H}Z"><title>${days[i]} ${fmt(v)}건</title></path>`;
-  }).join("");
-  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 7일 날짜별 기사 수: ${vals.map((v, i) => `${days[i].slice(5)} ${fmt(v)}건`).join(", ")}. 마지막 날은 ${asof.slice(11, 16)}까지입니다.">${bars}<line class="gl" x1="0" x2="${W}" y1="${H}" y2="${H}"/></svg></div>
-<div class="axis axis7">${days.map((d, i) => `<span>${i === days.length - 1 ? "오늘" : `${+d.slice(8)}일`}</span>`).join("")}</div>`;
+// 최근 7일 흐름: 날짜마다 기사량 막대 + 그날 AI 한 줄·핵심어(hist.json) + 두드러진 사건(week.json) + 위키백과 사건(news.json), 최신 날짜부터
+const DOW = "일월화수목금토";
+function weekHTML(p, iso, wk, hi, nws) {
+  const c = p.countries[iso];
+  if (!c || !(c.s || []).length) return "";
+  const days = p.days, max = Math.max(1, ...c.s), today = p.asof.slice(0, 10); // 자정을 넘긴 기준 시각이면 마지막 날은 오늘이 아니다
+  const wd = (wk && wk.days) || [], we = ((wk && wk.countries) || {})[iso];
+  const wiki = {};
+  for (const d of (nws && nws.days) || []) for (const it of d.items || []) if ((it.c || []).includes(iso)) (wiki[d.date] = wiki[d.date] || []).push(it);
+  // 평소의 1.5배 넘은 사건만 배수를 쓰고(10배 넘으면 '평소엔 드묾'), 평소 수준은 건수만
+  const evTxt = ([g, k, r]) => `<span class="wk-ev"><b>${esc(evNm(p, g))}</b> ${fmt(k)}건${r == null || r < 1.5 ? "" : ` <i>${r >= 10 ? "평소엔 드묾" : `평소의 ${r.toFixed(1)}배`}</i>`}</span>`;
+  let aiDays = 0;
+  const rows = days.map((d, i) => {
+    const n = (c.s || [])[i] || 0;
+    const ev = (we && we.e[wd.indexOf(d)]) || [];
+    const ai = (((hi && hi.days) || {})[d] || {})[iso];
+    if (ai) aiDays++;
+    const wl = (wiki[d] || []).slice(0, 3);
+    const body = (ai ? `<p class="wk-s">${esc(ai.s)}</p>${(ai.k || []).length ? `<p class="wk-k">${ai.k.map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</p>` : ""}` : "")
+      + (ev.length ? `<p class="wk-e">${ev.map(evTxt).join("")}</p>` : "")
+      + (wl.length ? `<ul class="wk-w">${wl.map((it) => `<li>${esc(it.ko || it.text)}${srcLinks(it.src)}</li>`).join("")}</ul>` : "");
+    const md = `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
+    return `<li class="wk-d" data-day="${d}"><div class="wk-h"><span class="wk-date">${+d.slice(5, 7)}.${d.slice(8, 10)} <small>${DOW[new Date(`${d}T12:00:00+09:00`).getUTCDay()]}</small>${d === today ? " <em>오늘</em>" : ""}</span><span class="wk-bar" role="img" aria-label="${md} 기사 ${fmt(n)}건"><i style="width:${((100 * n) / max).toFixed(1)}%"></i></span><span class="wk-n">${fmt(n)}건</span></div>${body ? `<div class="wk-b">${body}</div>` : `<p class="wk-none">두드러진 사건이 없었습니다.</p>`}</li>`;
+  }).reverse().join("");
+  const note = `기사 수는 그날(한국 시간) ${esc(josa((p.meta[iso] || {}).ko || iso, "을", "를"))} 다룬 전 세계 기사이고 마지막 날은 ${clockKo(p.asof)}까지입니다. 사건 종류는 GDELT 기계 분류이며 '평소'는 최근 7일 중앙값과 비교했습니다.`
+    + (aiDays ? " 날짜별 AI 요약은 그날 마지막으로 쓴 것입니다." : "") + (aiDays < days.length ? " AI 요약은 날마다 쌓이는 중이라 앞 날짜는 사건 종류만 보입니다." : "");
+  return `<section class="card wk" aria-labelledby="h-wk"><div class="ch"><h2 id="h-wk">최근 7일 흐름</h2><span class="hint">최신 날짜부터</span></div><ol class="wk-l">${rows}</ol><p class="note">${note}</p></section>`;
 }
 
 async function countryPage(req, env, iso) {
-  const [p, d, nws, br] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json")]);
+  const [p, d, nws, br, wk, hi] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json"), data("week.json"), data("hist.json")]);
   if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/", { status: 503, robots: "noindex" });
   const m = p.meta[iso];
   if (!m) return shell(req, env, "없는 나라 | 월드펄스", "월드펄스에 없는 나라 코드입니다.", `<section class="card prose"><h1>없는 나라 코드입니다</h1><p class="lead">주소를 확인하거나 <a href="/c/">모든 나라</a>에서 나라를 골라 주세요.</p></section>`, "/c/", { status: 404, robots: "noindex" });
@@ -274,11 +293,11 @@ async function countryPage(req, env, iso) {
     <div><span class="dv">${c.t == null ? "없음" : c.t.toFixed(1)}</span><span class="dl">논조${c.dt == null ? "" : Math.abs(c.dt) < 0.05 ? ", 평소와 같음" : `, 평소보다 ${c.dt > 0 ? "+" : ""}${c.dt.toFixed(1)}`}</span></div>
   </div>
 </section>
+${weekHTML(p, iso, wk, hi, nws)}
 <section class="card">
   <div class="det">
     <div>
       <h2 class="subh">최근 48시간 시간별 기사 수</h2>${h48}
-      <h2 class="subh gap">최근 7일 기사 수</h2>${bars7(p.days, c.s || [], p.asof)}
     </div>
     <div>
       <h2 class="subh">분야별 기사</h2>
