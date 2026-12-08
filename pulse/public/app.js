@@ -250,20 +250,42 @@
   }
   // 내 관심 나라(public/fav.js가 이 기기에 저장): 홈 위쪽 한 줄 띠. 없으면 고르는 법만 짧게.
   const STAR = `<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.62l-5.1 2.68.98-5.68L3.75 9.6l5.7-.83z"/></svg>`;
+  // 지난번 본 뒤 달라진 점: 관심 나라의 순위·평소 대비만 이 기기에 남겨 두고(wp-seen) 다음에 열 때 비교한다
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem("wp-seen") || "null"); } catch (e) { seen = null; }
+  const favList = () => (self.WPFav ? self.WPFav.list() : []).filter((i) => P && P.meta[i]);
+  function saveSeen() {
+    if (!P) return;
+    const rk = P.rank[CFG.rank] || [], c = {};
+    for (const i of favList()) if (P.countries[i]) c[i] = [rk.indexOf(i) + 1 || null, P.countries[i][CFG.r]];
+    try { localStorage.setItem("wp-seen", JSON.stringify({ t: P.asof, ed: ED, c })); } catch (e) { /* 저장 못 하면 다음에 비교만 못 한다 */ }
+  }
+  addEventListener("pagehide", saveSeen);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveSeen(); });
+  function favChange(iso) {
+    if (!seen || seen.ed !== ED || seen.t === P.asof || !seen.c || !seen.c[iso] || !P.countries[iso]) return "";
+    const [pr, prr] = seen.c[iso], now = (P.rank[CFG.rank] || []).indexOf(iso) + 1 || null, r = P.countries[iso][CFG.r];
+    const out = [];
+    if (pr && now && pr !== now) out.push(`<span class="fv-ch ${now < pr ? "up" : "down"}">순위 ${now < pr ? "▲" : "▼"}${Math.abs(pr - now)}</span>`);
+    if (r != null && r >= 1.6 && (prr == null || prr < 1.6)) out.push(`<span class="fv-ch up">보도 급증</span>`);
+    return out.join("");
+  }
   function renderFavs() {
     const box = $("#favs");
     if (!box || !P) return;
-    const l = (self.WPFav ? self.WPFav.list() : []).filter((i) => P.meta[i]);
+    const l = favList();
     box.hidden = false;
     box.classList.toggle("empty", !l.length);
     if (!l.length) {
       box.innerHTML = `<p class="fv-empty">${STAR}<span>자주 보는 나라를 <a href="/c/">모든 나라</a>나 나라 페이지에서 ☆로 고르면 여기에 고정됩니다.</span></p>`;
       return;
     }
-    box.innerHTML = `<div class="fv-h"><h2>${STAR}내 관심 나라</h2><a href="/c/?reg=fav">편집</a></div><ul class="fv">${l.map((iso) => {
+    const ch = Object.fromEntries(l.map((i) => [i, favChange(i)]));
+    const since = Object.values(ch).some(Boolean) ? `<span class="fv-since">지난번 본 ${clock(seen.t)} 이후</span>` : "";
+    box.innerHTML = `<div class="fv-h"><h2>${STAR}내 관심 나라</h2>${since}<a href="/c/?reg=fav">편집</a></div><ul class="fv">${l.map((iso) => {
       const c = P.countries[iso], ai = B && (B.countries || {})[iso];
       const v = c ? `<span class="fv-v"><b>${c[CFG.key]}</b><span class="rt ${upDown(c[CFG.r])}">${rtxt(c[CFG.r])}</span></span>` : `<span class="fv-v"><span class="rt">기사 적음</span></span>`;
-      return `<li data-iso="${iso}">${cname(iso)}${v}${ai && ai.s ? `<p class="fv-s">${esc(ai.s)}</p>` : ""}</li>`;
+      return `<li data-iso="${iso}">${cname(iso)}${v}${ch[iso] ? `<p class="fv-chs">${ch[iso]}</p>` : ""}${ai && ai.s ? `<p class="fv-s">${esc(ai.s)}</p>` : ""}</li>`;
     }).join("")}</ul>`;
   }
   // 평소보다 크게 늘어난 곳: 배수 막대 + 늘어난 사건과 기사 수 한 줄
@@ -424,7 +446,7 @@
     const gl = P.global;
     $("#multiples").innerHTML = P[CFG.cats].map((k) => {
       const L = line(gl.hs[k] || [], 240, 40, { area: true, cls: "mln" });
-      return `<div class="mult"><div class="t"><span>${esc(P.cats[k])}</span><b>${fmt(gl.c[k])}</b></div>${L ? L.svg : ""}</div>`;
+      return `<div class="mult"><div class="t"><a href="/t/${k}/">${esc(P.cats[k])}</a><b>${fmt(gl.c[k])}</b></div>${L ? L.svg : ""}</div>`;
     }).join("");
   }
 

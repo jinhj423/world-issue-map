@@ -153,6 +153,16 @@ def main():
         old_h = None
     hp.write_text(json.dumps(WK.update_hist(old_h, res, str(data.get("asof") or now.isoformat())[:10]),
                              ensure_ascii=False, separators=(",", ":")), "utf-8")
+    # 날짜별 세계 이슈 기록(days.json): 그날 마지막 세계 브리핑 + 그 시각의 많이 다룬 나라·급증 — /d/ 페이지와 RSS
+    if world:
+        dp, pp = out / "days.json", out / "pulse.json"
+        try:
+            old_d = json.loads(dp.read_text("utf-8")) if dp.exists() else None
+            pulse = json.loads(pp.read_text("utf-8")) if pp.exists() else None
+        except ValueError:
+            old_d, pulse = None, None
+        dp.write_text(json.dumps(WK.update_days(old_d, str(data.get("asof") or now.isoformat())[:10], WK.day_entry(outj, pulse)),
+                                 ensure_ascii=False, separators=(",", ":")), "utf-8")
     (out / ".changed").write_text("1")
     print(f"AI 요약: 나라 {len(cs)}곳 중 {len(res)}곳, 세계 브리핑 {len((world or {}).get('items', []))}줄")
 

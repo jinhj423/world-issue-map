@@ -3,7 +3,8 @@
 // 비밀값·D1 없음. 공개 저장소의 raw 주소를 60초 메모해 쓴다.
 import { privacyBody, termsBody } from "./legal.js";
 import { REGIONS, REGION_OF } from "./regions.js";
-import { esc, clip, originOf, isThin, rankedCountries, neighbors, robotsTxt, sitemapXml, shareTags, ldScript, siteNodes, breadcrumb, pageNode, crumbsNav, health } from "./seo.js";
+import { DAY_RE, dow, md, allDays, feedXml, BRIEF_CAT, catOrder, shareTop } from "./archive.js";
+import { templateRequest, esc, clip, originOf, isThin, rankedCountries, neighbors, robotsTxt, sitemapXml, shareTags, ldScript, siteNodes, breadcrumb, pageNode, crumbsNav, health } from "./seo.js";
 
 const REPO = "jinhj423/world-issue-map";
 const RAW = `https://raw.githubusercontent.com/${REPO}/pulse-data/`;
@@ -84,6 +85,9 @@ function surgeOf(p, ed) {
 
 // 관심 나라 단추(public/fav.js가 눌린 상태를 맞춘다)
 const STAR = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.62l-5.1 2.68.98-5.68L3.75 9.6l5.7-.83z"/></svg>`;
+// 공유 단추(public/share.js: 휴대폰은 공유창, 아니면 주소 복사)
+const SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>`;
+const shareBtn = (title) => `<button type="button" class="share" data-title="${esc(title)}" aria-label="이 페이지 공유하기">${SHARE}<span>공유</span></button>`;
 const favBtn = (iso, name, label = false) => `<button type="button" class="fav${label ? " lbl" : ""}" data-iso="${iso}" data-name="${esc(name)}" aria-pressed="false" aria-label="${esc(name)} 관심 나라에 추가">${STAR}${label ? "<span>관심 나라 추가</span>" : ""}</button>`;
 
 const arrow = (r) => ({ up: "▲ ", down: "▼ " }[upDown(r)] || "");
@@ -156,7 +160,7 @@ function koreaBand(p, br, ed) {
 }
 
 async function homePage(req, env, ed) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/", req.url), { headers: req.headers }));
+  const res = await env.ASSETS.fetch(templateRequest(req));
   const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
   const hasW = !!(p && br && br.world && (br.world.items || []).length);
   const hasK = !!(p && p.countries.KR);
@@ -194,11 +198,12 @@ async function homePage(req, env, ed) {
   const out = rw.transform(res);
   const h = new Headers(out.headers);
   h.set("cache-control", "public, max-age=60");
+  h.delete("etag"); h.delete("last-modified"); // 자료를 채운 화면이라 틀의 검증값은 맞지 않는다
   return new Response(out.body, { status: 200, headers: h });
 }
 
 // 바닥글 링크 줄 — public/index.html 바닥글과 같아야 한다(test/worker.test.mjs가 확인)
-const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
+const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/t/">분야별</a> · <a href="/d/">날짜별 기록</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
 
 // 나라·목록·안내 페이지의 공통 틀. robots로 검색 제외, ld로 구조화 데이터를 붙인다.
 function shell(req, env, title, desc, body, canonical, { status = 200, robots = "", ld = [], scripts = [] } = {}) {
@@ -209,7 +214,7 @@ function shell(req, env, title, desc, body, canonical, { status = 200, robots = 
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("wp-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="월드펄스"><meta name="mobile-web-app-capable" content="yes"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/app.css"><script src="/theme.js" defer></script><script src="/pwa.js" defer></script><script src="/fav.js" defer></script>${scripts.map((x) => `<script src="${x}" defer></script>`).join("")}</head><body class="page">
+<link rel="stylesheet" href="/app.css"><script src="/theme.js" defer></script><script src="/pwa.js" defer></script><script src="/fav.js" defer></script><script src="/share.js" defer></script><link rel="alternate" type="application/rss+xml" title="월드펄스 날짜별 세계 이슈" href="/feed.xml">${scripts.map((x) => `<script src="${x}" defer></script>`).join("")}</head><body class="page">
 <header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="화면 고르기"><a href="/">일반</a><a href="/invest/">투자자</a><a href="/c/"${canonical === "/c/" ? ' aria-current="page"' : ""}>모든 나라</a></nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
 <main class="wrap">${body}</main>
 <footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>${FOOT_LINKS}</footer>
@@ -283,7 +288,7 @@ async function countryPage(req, env, iso) {
     : `<div class="chart"><div class="empty">기사가 적어 시간별 흐름은 그리지 않습니다</div></div>`;
   const body = `${back}
 <section class="card">
-  <div class="dh">${flag(iso, false)}<h1>${esc(name)}</h1><span class="badge">일반 ${gi >= 0 ? gi + 1 + "위" : "순위 밖"}</span><span class="badge plain">투자자 ${ii >= 0 ? ii + 1 + "위" : "순위 밖"}</span>${favBtn(iso, name, true)}</div>
+  <div class="dh">${flag(iso, false)}<h1>${esc(name)}</h1><span class="badge">일반 ${gi >= 0 ? gi + 1 + "위" : "순위 밖"}</span><span class="badge plain">투자자 ${ii >= 0 ? ii + 1 + "위" : "순위 밖"}</span>${favBtn(iso, name, true)}${shareBtn(`${name} 오늘의 이슈 — 월드펄스`)}</div>
   <p class="dsent">${esc(sent)}</p>
   ${whatHTML(p, nws, iso, det, br)}
   <div class="dnum">
@@ -358,6 +363,92 @@ async function hubPage(req, env) {
   return shell(req, env, title, desc, body, "/c/", { scripts: ["/alias.js", "/list.js"], ld: [breadcrumb(origin, trail), pageNode(origin, "/c/", "CollectionPage", title, desc, p.asof)] });
 }
 
+// ── 날짜별 세계 이슈 기록 ──
+const rankLi = (p, [iso, g, r], k) => `<li><span>${k + 1}. ${flag(iso)}<a href="/c/${iso.toLowerCase()}/">${koName(p, iso)}</a></span><span class="v">지수 ${g ?? "–"} <b class="${upDown(r)}">${rtxt(r)}</b></span></li>`;
+const briefLis = (p, items) => items.map((x) => {
+  const cs = (x.c || []).filter((i) => p.meta[i]);
+  return `<li>${x.k ? `<span class="tag">${esc(x.k)}</span> ` : ""}${esc(x.t)}${cs.length ? ` <span class="dl-c">${cs.map((i) => `<a href="/c/${i.toLowerCase()}/">${flag(i)}${koName(p, i)}</a>`).join("")}</span>` : ""}</li>`;
+}).join("");
+
+async function dayIndex(req, env) {
+  const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
+  const origin = originOf(req, env), days = p ? allDays(dj, br, p) : {};
+  const keys = Object.keys(days).sort().reverse();
+  const trail = [["월드펄스", "/"], ["날짜별 기록", null]];
+  const title = "날짜별 세계 이슈 기록 | 월드펄스", desc = "그날 전 세계 언론이 많이 다룬 일을 AI가 정리한 브리핑과 많이 다룬 나라를 날짜별로 모았습니다.";
+  const rows = keys.map((d) => `<li><a href="/d/${d}/"><span class="di-d">${+d.slice(5, 7)}.${d.slice(8, 10)} <small>${dow(d)}</small></span><span class="di-t">${esc((days[d].items[0] || {}).t || "")}</span><span class="di-n">${days[d].items.length}줄</span></a></li>`).join("");
+  const body = `${crumbsNav(trail)}
+<section class="card prose"><h1>날짜별 세계 이슈 기록</h1><p class="lead">그날 마지막으로 정리한 AI 브리핑과 많이 다룬 나라입니다. 하루가 지날 때마다 한 줄씩 쌓입니다. <a href="/feed.xml">RSS로 구독</a></p></section>
+<section class="card"><ol class="dindex">${rows || `<li class="state">아직 기록이 없습니다.</li>`}</ol></section>`;
+  return shell(req, env, title, desc, body, "/d/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/d/", "CollectionPage", title, desc, p && p.asof)] });
+}
+
+async function dayPage(req, env, day) {
+  const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
+  const days = p ? allDays(dj, br, p) : {}, e = days[day];
+  if (!e) return shell(req, env, "기록이 없는 날 | 월드펄스", "이 날짜의 기록이 없습니다.", `<section class="card prose"><h1>이 날짜의 기록이 없습니다</h1><p class="lead"><a href="/d/">날짜별 기록</a>에서 날짜를 골라 주세요.</p></section>`, "/d/", { status: 404, robots: "noindex" });
+  const origin = originOf(req, env), keys = Object.keys(days).sort(), at = keys.indexOf(day);
+  const prev = keys[at - 1], next = keys[at + 1];
+  const path = `/d/${day}/`, trail = [["월드펄스", "/"], ["날짜별 기록", "/d/"], [md(day), null]];
+  const h1 = `${day.slice(0, 4)}년 ${md(day)} 세계 이슈`;
+  const title = `${h1} — AI 브리핑과 많이 다룬 나라 | 월드펄스`;
+  const desc = clip(`${md(day)} 전 세계 언론이 많이 다룬 일: ${e.items.map((x) => x.t).join(" ")}`, 155);
+  const body = `${crumbsNav(trail)}
+<section class="card dayp">
+  <div class="dh"><h1>${h1}</h1>${shareBtn(`${md(day)} 세계 이슈 — 월드펄스`)}</div>
+  <p class="lead">${e.at ? `AI 정리 ${String(e.at).slice(11, 16)}` : ""}${e.n ? ` · 그때까지 24시간 전 세계 기사 ${fmt(e.n)}건` : ""}</p>
+  <h2 class="subh gap">AI 브리핑</h2><ol class="dlist">${briefLis(p, e.items)}</ol>
+  <div class="cols2 gap">
+    <div><h2 class="subh">많이 다룬 나라</h2><ol class="plain">${(e.top || []).map((x, k) => rankLi(p, x, k)).join("")}</ol></div>
+    <div><h2 class="subh">평소보다 크게 늘어난 곳</h2><ol class="plain">${(e.surge || []).length ? e.surge.map(([iso, r, n]) => `<li><span>${flag(iso)}<a href="/c/${iso.toLowerCase()}/">${koName(p, iso)}</a></span><span class="v">기사 ${fmt(n)}건 <b class="up">${rtxt(r)}</b></span></li>`).join("") : `<li><span class="v">평소의 1.6배를 넘은 곳이 없었습니다.</span></li>`}</ol></div>
+  </div>
+  <nav class="dnav" aria-label="다른 날짜">${prev ? `<a rel="prev" href="/d/${prev}/">← ${md(prev)}</a>` : "<span></span>"}<a href="/d/">모든 날짜</a>${next ? `<a rel="next" href="/d/${next}/">${md(next)} →</a>` : "<span></span>"}</nav>
+  <p class="note">AI 브리핑은 그날 마지막으로 정리한 것으로, 전 세계 기사 제목과 위키백과 사건을 Claude(AI)가 읽고 새로 쓴 문장이라 틀릴 수 있습니다. 숫자는 GDELT 기사 수입니다. <a href="/about/">세는 방법과 출처</a></p>
+</section>`;
+  return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), { ...pageNode(origin, path, "WebPage", title, desc, e.at), datePublished: e.at || day }] });
+}
+
+// ── 분야별 ──
+async function catIndex(req, env) {
+  const p = await data("pulse.json");
+  if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1></section>`, "/t/", { status: 503, robots: "noindex" });
+  const origin = originOf(req, env), gl = p.global || {}, trail = [["월드펄스", "/"], ["분야별", null]];
+  const rows = catOrder(p).map((k) => `<li><a class="ci-t" href="/t/${k}/">${esc(p.cats[k])}</a><span class="ci-n">${fmt((gl.c || {})[k])}건 <small>${Math.round((100 * ((gl.c || {})[k] || 0)) / Math.max(1, gl.n))}%</small></span><span class="ci-s">${line((gl.hs || {})[k] || [], 160, 30, { area: true, cls: "mln" })}</span><span class="ci-c">${shareTop(p, k, 3).map(([i, f]) => `${flag(i)}${koName(p, i)} <small>${Math.round(100 * f)}%</small>`).join(" · ")}</span></li>`).join("");
+  const title = "분야별 세계 보도 — 분쟁·정치·경제·에너지 | 월드펄스", desc = `${clockKo(p.asof)} 기준 최근 24시간 전 세계 기사를 분야별로 세어, 분야마다 많이 다뤄진 나라를 보여 줍니다.`;
+  const body = `${crumbsNav(trail)}
+<section class="card prose"><h1>분야별</h1><p class="lead">${esc(clockKo(p.asof))} 기준 최근 24시간 전 세계 기사를 분야별로 셌습니다. 오른쪽은 그 나라 기사 중 이 분야 비중이 큰 나라입니다. 한 기사가 여러 분야에 들 수 있습니다.</p></section>
+<section class="card"><ol class="cindex">${rows}</ol></section>`;
+  return shell(req, env, title, desc, body, "/t/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/t/", "CollectionPage", title, desc, p.asof)] });
+}
+
+async function catPage(req, env, key) {
+  const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
+  if (!p || !(p.cats || {})[key]) return shell(req, env, "없는 분야 | 월드펄스", "월드펄스에 없는 분야입니다.", `<section class="card prose"><h1>없는 분야입니다</h1><p class="lead"><a href="/t/">분야별</a>에서 골라 주세요.</p></section>`, "/t/", { status: p ? 404 : 503, robots: "noindex" });
+  const origin = originOf(req, env), name = p.cats[key], gl = p.global || {}, n = (gl.c || {})[key] || 0;
+  const path = `/t/${key}/`, trail = [["월드펄스", "/"], ["분야별", "/t/"], [name, null]];
+  const list = Object.keys(p.countries).filter((i) => (p.countries[i].c || {})[key] >= 5).sort((a, b) => p.countries[b].c[key] - p.countries[a].c[key]).slice(0, 30);
+  const max = Math.max(1, ...list.map((i) => p.countries[i].c[key]));
+  const items = ((br && br.world && br.world.items) || []).filter((x) => (BRIEF_CAT[x.k] || []).includes(key));
+  const h1 = `${name} 보도가 많은 나라`;
+  const title = `${name} 뉴스 — 나라별 보도 순위와 48시간 흐름 | 월드펄스`;
+  const desc = `${clockKo(p.asof)} 기준 최근 24시간 전 세계 ${name} 기사 ${fmt(n)}건 중 가장 많이 다뤄진 나라는 ${list[0] ? koName(p, list[0]) : "없음"}입니다.`;
+  const rows = list.map((i, k) => { const c = p.countries[i], v = c.c[key];
+    return `<li><span class="rn">${k + 1}</span><span class="nm">${flag(i)}<a href="/c/${i.toLowerCase()}/">${koName(p, i)}</a></span><span class="cb" aria-hidden="true"><i style="width:${((100 * v) / max).toFixed(1)}%"></i></span><span class="cv">${fmt(v)}건</span><span class="cp">그 나라 기사의 ${Math.round((100 * v) / Math.max(1, c.n))}%</span></li>`; }).join("");
+  const body = `${crumbsNav(trail)}
+<section class="card catp">
+  <div class="dh"><h1>${h1}</h1>${shareBtn(`${name} 보도가 많은 나라 — 월드펄스`)}</div>
+  <p class="lead">${esc(clockKo(p.asof))} 기준 최근 24시간 전 세계 ${esc(name)} 기사 ${fmt(n)}건, 전체 기사의 ${Math.round((100 * n) / Math.max(1, gl.n))}%입니다.</p>
+  <h2 class="subh gap">최근 48시간 ${esc(name)} 기사 흐름</h2>
+  <div class="chart">${line((gl.hs || {})[key] || [], 700, 150, { area: true, pad: 6, cls: "big", label: `최근 48시간 시간별 ${name} 기사 수` }) || `<div class="empty">흐름을 그릴 자료가 아직 없습니다</div>`}</div><div class="axis"><span>48시간 전</span><span>24시간 전</span><span>${p.asof.slice(11, 16)}</span></div>
+  ${items.length ? `<h2 class="subh gap">오늘 AI 브리핑 중 이 분야</h2><ol class="dlist">${briefLis(p, items)}</ol>` : ""}
+  <h2 class="subh gap">이 분야 비중이 큰 나라</h2><p class="hint">그 나라를 다룬 기사 중 ${esc(name)} 기사 비율이 높은 곳입니다(이 분야 기사가 적은 나라는 뺌).</p><ol class="plain shr">${shareTop(p, key).map(([i, f]) => `<li><span>${flag(i)}<a href="/c/${i.toLowerCase()}/">${koName(p, i)}</a></span><span class="v">${fmt(p.countries[i].c[key])}건 · <b>${Math.round(100 * f)}%</b></span></li>`).join("")}</ol>
+  <h2 class="subh gap">기사 수 순위</h2><ol class="catr">${rows || `<li class="state">이 분야 기사가 아직 적습니다.</li>`}</ol>
+  <h2 class="subh gap">다른 분야</h2><div class="chips cother">${catOrder(p).filter((k) => k !== key).map((k) => `<a class="chip" href="/t/${k}/">${esc(p.cats[k])}</a>`).join("")}</div>
+  <p class="note">분야는 GDELT가 기사에 붙인 주제 코드를 월드펄스가 묶은 것이고, 한 기사가 여러 분야에 들 수 있습니다. 보도량 통계이며 투자 권유가 아닙니다.</p>
+</section>`;
+  return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), pageNode(origin, path, "CollectionPage", title, desc, p.asof)] });
+}
+
 function aboutPage(req, env) {
   const body = `
 <section class="card prose">
@@ -403,16 +494,21 @@ function aboutPage(req, env) {
 }
 
 async function sitemap(req, env) {
-  const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
-  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
+  const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
+  const today = p ? p.asof.slice(0, 10) : null;
+  const days = p ? Object.keys(allDays(dj, br, p)).sort().reverse().map((d) => [`/d/${d}/`, d]) : [];
+  const cats = p ? catOrder(p).map((k) => [`/t/${k}/`, today]) : [];
+  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", ["/t/", today], ...cats, ["/d/", today], ...days, "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
 }
 
 // 슬래시 없는 주소·옛 주소는 정규 주소로 보낸다(같은 화면이 두 주소로 잡히지 않게)
-const CANON = { "/invest": "/invest/", "/about": "/about/", "/index.html": "/", "/c": "/c/", "/privacy": "/privacy/", "/terms": "/terms/" };
+const CANON = { "/invest": "/invest/", "/about": "/about/", "/index.html": "/", "/c": "/c/", "/privacy": "/privacy/", "/terms": "/terms/", "/d": "/d/", "/t": "/t/" };
 function canonRedirect(url) {
   let to = CANON[url.pathname];
   const m = url.pathname.match(/^\/c\/([A-Za-z]{2})\/?$/);
   if (!to && m && url.pathname !== `/c/${m[1].toLowerCase()}/`) to = `/c/${m[1].toLowerCase()}/`;
+  const dt = url.pathname.match(/^\/(d\/\d{4}-\d{2}-\d{2}|t\/[a-z]+)$/);
+  if (!to && dt) to = `/${dt[1]}/`;
   return to ? Response.redirect(new URL(to + url.search, url).href, 301) : null;
 }
 
@@ -436,6 +532,16 @@ export default {
     const m = path.match(/^\/c\/([a-z]{2})\/$/);
     if (m) return countryPage(req, env, m[1].toUpperCase());
     if (path === "/about/") return aboutPage(req, env);
+    if (path === "/d/") return dayIndex(req, env);
+    const dm = path.match(/^\/d\/(\d{4}-\d{2}-\d{2})\/$/);
+    if (dm && DAY_RE.test(dm[1])) return dayPage(req, env, dm[1]);
+    if (path === "/t/") return catIndex(req, env);
+    const tm = path.match(/^\/t\/([a-z]+)\/$/);
+    if (tm) return catPage(req, env, tm[1]);
+    if (path === "/feed.xml") {
+      const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
+      return new Response(feedXml(originOf(req, env), p ? allDays(dj, br, p) : {}), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });
+    }
     if (path === "/privacy/") return shell(req, env, "개인정보처리방침 | 월드펄스", "월드펄스가 접속 정보를 어디에 어떻게 전달하고 브라우저에 무엇을 저장하는지", privacyBody(env.CONTACT_EMAIL), "/privacy/");
     if (path === "/terms/") return shell(req, env, "이용약관 | 월드펄스", "월드펄스 이용 조건, 정보의 성격, 저작권과 출처", termsBody(env.CONTACT_EMAIL), "/terms/");
     if (path === "/sitemap.xml") return sitemap(req, env);

@@ -60,3 +60,29 @@ class Hist(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Days(unittest.TestCase):
+    ENTRY = {"items": [{"t": "브리핑", "c": ["KR"], "k": "외교"}], "top": [["US", 90, 1.1, 20000]], "surge": [["KR", 1.8, 900]],
+             "n": 250000, "at": "2026-12-09T21:54+09:00", "asof": "2026-12-09T21:00+09:00"}
+
+    def test_replace_same_day_and_keep(self):
+        d = W.update_days(None, "2026-12-09", self.ENTRY)
+        d = W.update_days(d, "2026-12-09", {**self.ENTRY, "n": 1})
+        self.assertEqual(d["days"]["2026-12-09"]["n"], 1)
+        for i in range(1, 6):
+            d = W.update_days(d, f"2027-01-0{i}", self.ENTRY, keep=3)
+        self.assertEqual(sorted(d["days"]), ["2027-01-03", "2027-01-04", "2027-01-05"])
+
+    def test_skip_empty_items(self):
+        d = W.update_days({"v": 1, "days": {"2026-12-08": self.ENTRY}}, "2026-12-09", {**self.ENTRY, "items": []})
+        self.assertEqual(sorted(d["days"]), ["2026-12-08"])
+
+    def test_entry_from_pulse(self):
+        p = {"asof": "2026-12-09T21:00+09:00", "global": {"n": 5},
+             "rank": {"general": ["US", "KR"], "surge": ["KR"]},
+             "countries": {"US": {"g": 90, "r": 1.1, "n": 20000}, "KR": {"g": 60, "r": 1.8, "n": 900}}}
+        e = W.day_entry({"at": "2026-12-09T21:54+09:00", "world": {"items": self.ENTRY["items"]}}, p)
+        self.assertEqual(e["top"], [["US", 90, 1.1, 20000], ["KR", 60, 1.8, 900]])
+        self.assertEqual(e["surge"], [["KR", 1.8, 900]])
+        self.assertEqual((e["n"], e["at"], e["asof"]), (5, "2026-12-09T21:54+09:00", "2026-12-09T21:00+09:00"))

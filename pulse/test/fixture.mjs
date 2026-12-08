@@ -8,7 +8,7 @@ export const pulse = {
   v: 1, updated: "2026-12-08T22:44+09:00", asof: ASOF, baseline_days: 7, days,
   cats: { conflict: "분쟁·안보", politics: "정치·선거" }, general_cats: ["conflict", "politics"], invest_cats: ["politics"],
   evk: { talks: "회담", protest: "시위·파업", ban: "규제·금지 조치" }, evd: { talks: "정상·장관 회담" }, ev_days: 7,
-  global: { n: 50000, c: { conflict: 9000, politics: 7000 } },
+  global: { n: 50000, c: { conflict: 9000, politics: 7000 }, hs: { conflict: [3, 5, 4, 6, 8, 7], politics: [2, 2, 3, 2, 4, 3] } },
   rank: { general: ["US", "KR", "FJ"], invest: ["US", "KR"], surge: ["KR"], risk: [], alert: [] },
   countries: { US: country(20000, 90), KR: country(6000, 62), FJ: country(12, 3) },
   meta: { US: { ko: "미국", en: "United States" }, KR: { ko: "한국", en: "South Korea" }, FJ: { ko: "피지", en: "Fiji" }, TV: { ko: "투발루", en: "Tuvalu" } },
@@ -28,10 +28,12 @@ export const detail = { countries: { KR: { p: [["lee", 3]], l: [["seoul", 5]], s
 export const news = { days: [{ date: "2026-12-07", items: [{ text: "Korea event", ko: "한국 국회가 예산안을 처리했습니다.", c: ["KR"], src: [["Yonhap", "https://en.yna.co.kr/x"]] }] }] };
 // 최근 7일 흐름: 날짜별 두드러진 사건(week.json)과 날짜별 AI 요약 기록(hist.json)
 export const week = { asof: ASOF, days, countries: { KR: { e: [[], [["talks", 30, 2.5], ["protest", 12, 1.0]], [], [], [], [["ban", 40, 14.2]], []] } } };
+// 날짜별 세계 이슈 기록(days.json): 지난 기록 하루. 오늘(12-08)은 brief.json·pulse.json으로 바로 만든다.
+export const daysj = { v: 1, days: { "2026-12-07": { items: [{ t: "지난날 브리핑 첫 줄입니다.", c: ["US"], k: "외교" }], top: [["US", 88, 1.0, 19000], ["KR", 60, 1.2, 5000]], surge: [["KR", 1.7, 5000]], n: 48000, at: "2026-12-07T23:54+09:00", asof: "2026-12-07T23:00+09:00" } } };
 export const hist = { v: 1, days: { "2026-12-07": { KR: { s: "예산안 처리 보도가 많았습니다.", k: ["예산"] } }, "2026-12-08": { KR: { s: "공장 가동이 멈췄다는 보도가 이어졌습니다.", k: ["사이버 공격", "공장"] } } } };
 
 // data()가 부르는 raw 주소를 가짜 자료로 바꿔 준다. now를 주면 Date.now도 그 시각으로 고정한다.
-export function mockFetch(files = { "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news, "week.json": week, "hist.json": hist }) {
+export function mockFetch(files = { "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news, "week.json": week, "hist.json": hist, "days.json": daysj }) {
   globalThis.fetch = async (u) => {
     const name = String(u).split("/").pop();
     if (!(name in files)) return new Response("no", { status: 404 });

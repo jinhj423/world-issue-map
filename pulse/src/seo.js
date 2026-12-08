@@ -38,7 +38,8 @@ export const robotsTxt = (origin) => `User-agent: *\nAllow: /\nDisallow: /data/\
 export function sitemapXml(origin, p, br, pages = ["/", "/invest/", "/c/", "/about/"]) {
   const day = p ? p.asof.slice(0, 10) : null;
   const dyn = new Set(["/", "/invest/", "/c/"]);
-  const urls = pages.map((u) => [u, dyn.has(u) ? day : null]);
+  // pages: 주소 문자열(자료와 함께 바뀌는 주소는 오늘 날짜) 또는 [주소, 날짜]
+  const urls = pages.map((u) => (Array.isArray(u) ? u : [u, dyn.has(u) ? day : null]));
   if (p) for (const iso of rankedCountries(p)) if (!isThin(p, br, iso)) urls.push([`/c/${iso.toLowerCase()}/`, day]);
   const body = urls.map(([u, d]) => `<url><loc>${origin}${u}</loc>${d ? `<lastmod>${d}</lastmod>` : ""}</url>`).join("");
   return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`;
@@ -83,4 +84,12 @@ export function health(p, br, now) {
   else if (ba > BRIEF_MAX_MIN) problems.push(`AI 브리핑이 ${ba}분째 새로 쓰이지 않았습니다(기준 ${BRIEF_MAX_MIN}분)`);
   const body = { ok: !problems.length, checked_at: new Date(now).toISOString(), asof: (p && p.asof) || null, data_age_min: da, brief_at: (br && br.at) || null, brief_age_min: ba, problems };
   return { status: problems.length ? 503 : 200, body };
+}
+
+// 홈 화면 틀(public/index.html)을 가져오는 요청: 브라우저의 조건 머리글을 떼야 한다.
+// 그대로 넘기면 틀이 '변경 없음(304, 내용 없음)'으로 와서, 자료를 채운 화면이 빈 채로 나간다.
+export function templateRequest(req) {
+  const h = new Headers(req.headers);
+  for (const k of ["if-none-match", "if-modified-since", "if-match", "if-range"]) h.delete(k);
+  return new Request(new URL("/", req.url), { headers: h });
 }

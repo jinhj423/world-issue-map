@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("wp-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="alternate" type="application/rss+xml" title="월드펄스 날짜별 세계 이슈" href="/feed.xml">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="월드펄스"><meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -60,7 +61,7 @@
 
   <div class="dash full">
     <section class="card brief" id="brief" aria-labelledby="h-brief">
-      <div class="ch"><h2 id="h-brief"><span class="ait">AI 브리핑</span>오늘 많이 보도된 일</h2><span class="hint" id="brief-at"></span></div>
+      <div class="ch"><h2 id="h-brief"><span class="ait">AI 브리핑</span>오늘 많이 보도된 일</h2><div class="ch-r"><span class="hint" id="brief-at"></span><a class="hint" href="/d/">지난 브리핑</a></div></div>
       <div id="brief-body"><p class="state">AI 브리핑을 받는 중</p></div>
       <p class="note">AI가 전 세계 기사 제목과 위키백과 사건을 읽고 쓴 요약이라 틀릴 수 있습니다. 숫자는 GDELT 기사 수입니다.</p>
     </section>
@@ -108,7 +109,7 @@
   </section>
 
   <section class="card full" aria-labelledby="h-mult">
-    <div class="ch"><h2 id="h-mult">분야별 48시간 기사 흐름</h2><span class="hint">숫자는 24시간 기사 수</span></div>
+    <div class="ch"><h2 id="h-mult"><a href="/t/">분야별 48시간 기사 흐름</a></h2><span class="hint">숫자는 24시간 기사 수</span></div>
     <div class="mults" id="multiples"><p class="hint">받는 중</p></div>
   </section>
 
@@ -127,7 +128,7 @@
 
 <footer class="foot">
   <p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>
-  <p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>
+  <p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/t/">분야별</a> · <a href="/d/">날짜별 기록</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>
 </footer>
 <div class="tip" id="tip" role="tooltip" hidden></div>
 </body>

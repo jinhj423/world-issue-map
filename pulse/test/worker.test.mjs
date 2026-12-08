@@ -115,3 +115,12 @@ test("바닥글 링크는 홈과 다른 페이지가 같다", async () => {
   assert.deepEqual(footLinks(about), footLinks(home));
   assert.ok(footLinks(home).includes("/c/"), "모든 나라 목록 링크");
 });
+
+test("홈 틀을 가져올 때 조건 머리글(If-None-Match 등)을 떼서 빈 304를 받지 않는다", async () => {
+  const { templateRequest } = await import("../src/seo.js");
+  const r = templateRequest(new Request("https://wp.test/invest/", { headers: { "If-None-Match": '"abc"', "If-Modified-Since": "x", "Accept": "text/html" } }));
+  assert.equal(new URL(r.url).pathname, "/");
+  assert.equal(r.headers.get("if-none-match"), null);
+  assert.equal(r.headers.get("if-modified-since"), null);
+  assert.equal(r.headers.get("accept"), "text/html");
+});

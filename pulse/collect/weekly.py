@@ -41,3 +41,29 @@ def update_hist(old: dict | None, res: dict, day: str, keep: int = KEEP_DAYS) ->
         if v.get("s"):
             today[iso] = {"s": v["s"], "k": list(v.get("k") or [])}
     return {"v": 1, "days": {d: days[d] for d in sorted(days)[-keep:]}}
+
+
+# 날짜별 세계 이슈 기록(days.json, brief.py): 그날 마지막 AI 세계 브리핑 + 그 시각의 많이 다룬 나라·급증. /d/ 페이지와 RSS가 읽는다.
+ARCHIVE_DAYS = 400
+
+
+def day_entry(brief: dict, pulse: dict | None) -> dict:
+    p = pulse or {}
+    cs, rank = p.get("countries", {}), p.get("rank", {})
+    row = lambda iso: [iso, cs[iso].get("g"), cs[iso].get("r"), cs[iso].get("n")]  # noqa: E731
+    return {
+        "items": ((brief.get("world") or {}).get("items") or [])[:6],
+        "top": [row(i) for i in (rank.get("general") or [])[:10] if i in cs],
+        "surge": [[i, cs[i].get("r"), cs[i].get("n")] for i in (rank.get("surge") or [])[:6] if i in cs],
+        "n": (p.get("global") or {}).get("n"),
+        "at": brief.get("at"),
+        "asof": p.get("asof") or brief.get("asof"),
+    }
+
+
+def update_days(old: dict | None, day: str, entry: dict, keep: int = ARCHIVE_DAYS) -> dict:
+    """그날 기록을 새 것으로 바꾼다(브리핑 줄이 없으면 그대로 둔다). 최근 keep일만 보관."""
+    days = dict((old or {}).get("days") or {})
+    if entry.get("items"):
+        days[day] = entry
+    return {"v": 1, "days": {d: days[d] for d in sorted(days)[-keep:]}}
