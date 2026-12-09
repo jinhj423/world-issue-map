@@ -41,3 +41,9 @@ test("공유 스크립트는 data-url(다른 주소)과 data-copy(복사만)를 
   assert.match(js, /dataset\.url/);
   assert.match(js, /dataset\.copy/);
 });
+
+test("세계에서 있었던 일: 최근 7일이라고 알리고, 휴대폰에선 날짜 단추 7개가 한 줄을 나눠 쓴다", () => {
+  assert.match(home, /<h2 id="h-news">세계에서 있었던 일<\/h2><p class="hint">[^<]*최근 7일/);
+  const css = readFileSync(new URL("../public/app.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(max-width: 760px\) \{[^}]*#news-days \{[^}]*width: 100%/);
+});

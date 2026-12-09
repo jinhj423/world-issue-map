@@ -6,7 +6,7 @@
     API(api.gdeltproject.org)는 GitHub 서버에서 429로 막혀 원자료 파일을 쓴다. 파일은 약 1시간 늦게 올라온다.
   - GDELT 2.0 사건 15분 파일(export, translation.export): 기사 문장을 기계로 분류한 사건 종류(CAMEO). 같은 이용 조건.
     나라별 '무슨 일'(교전·체포·시위·협정 등) 묶음과 평소 대비, 예시 기사 주소를 만든다(events.py).
-  - 위키백과 Portal:Current events(영어, CC BY-SA 4.0): 그날 주요 사건 한 줄 요약 → news.json(wiki.py).
+  - 위키백과 Portal:Current events(영어, CC BY-SA 4.0): 날마다 주요 사건 한 줄 요약, 최근 7일 → news.json(wiki.py).
   - 미국 공공기관 경제 일정: ../../scripts/calendar_build.py의 연준·BEA·Census·고정 목록(BLS·한은)만. 실적 일정(나스닥)은 이용 조건을 확인하지 않아 뺀다.
 기사 제목은 언론사 글이라 공개 자료에 넣지 않는다(SHOW_TITLES). 출처 이름·주소·분야·논조만 남긴다.
 
@@ -578,7 +578,7 @@ def build(st: State, out: Path):
     wiki_by: dict = defaultdict(list)
     wiki_all = []
     try:
-        for d in json.loads((out / "news.json").read_text("utf-8")).get("days", []):
+        for d in W.recent(json.loads((out / "news.json").read_text("utf-8"))):
             for it in d.get("items", []):
                 wiki_all.append(it["text"])
                 for iso in it.get("c", []):
@@ -639,7 +639,8 @@ def calendar(out: Path) -> bool:
 
 
 def news(out: Path) -> bool:
-    """위키백과 오늘·어제(UTC) 주요 사건을 news.json으로. 받지 못한 날은 지난 값을 그대로 둔다. 내용이 같으면 쓰지 않는다."""
+    """위키백과 최근 7일(UTC) 주요 사건을 news.json으로. 오늘·어제와 저장본이 없는 날만 받고, 그 전 날과 받지 못한 날은
+    지난 값을 그대로 둔다. 내용이 같으면 쓰지 않는다."""
     p = out / "news.json"
     try:
         old = json.loads(p.read_text("utf-8")) if p.exists() else {}
@@ -649,8 +650,10 @@ def news(out: Path) -> bool:
     m = W.Matcher(ROWS)
     now = datetime.now(timezone.utc).date()
     days = []
-    for i in range(2):
-        d = now - timedelta(days=i)
+    for d, fetch in W.plan_days(now, set(olds)):
+        if not fetch:
+            days.append(olds[d.isoformat()])
+            continue
         try:
             raw = get(W.raw_url(d), 30).decode("utf-8")
         except urllib.error.HTTPError as e:

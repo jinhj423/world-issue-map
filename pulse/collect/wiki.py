@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import html
 import re
-from datetime import date
+from datetime import date, timedelta
 
 CATS = {
     "Armed conflicts and attacks": "무력 충돌·공격",
@@ -62,6 +62,24 @@ LINK = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]*))?\]\]")
 TPL = re.compile(r"\{\{[^{}]*\}\}")
 REF = re.compile(r"<ref[^>]*?/>|<ref[^>]*>.*?</ref>", re.S)
 TAG = re.compile(r"<[^>]+>")
+
+
+KEEP_DAYS = 7  # '세계에서 있었던 일'에 남기는 날 수(2026-12-09 사용자 요청: 일주일치)
+FRESH_DAYS = 2  # 오늘·어제(UTC)는 위키백과 편집자들이 계속 채우므로 매번 다시 받는다
+
+
+def plan_days(today: date, have: set, n: int = KEEP_DAYS, fresh: int = FRESH_DAYS) -> list:
+    """최근 n일(최신부터)과 그날을 새로 받을지. 앞의 fresh일과 저장본이 없는 날만 받는다."""
+    out = []
+    for i in range(n):
+        d = today - timedelta(days=i)
+        out.append((d, i < fresh or d.isoformat() not in have))
+    return out
+
+
+def recent(news: dict, n: int = FRESH_DAYS) -> list:
+    """news.json에서 가장 최근 n일(최신부터). AI 요약 재료는 예전처럼 최근 이틀만 쓴다."""
+    return sorted(news.get("days", []), key=lambda d: d.get("date", ""), reverse=True)[:n]
 
 
 def summary_url(title: str) -> str:

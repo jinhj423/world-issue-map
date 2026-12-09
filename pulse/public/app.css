@@ -694,3 +694,8 @@ body.page .about + .theme { margin-left: 0; }
 .rss-u { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .rss-u > span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--ink); word-break: break-all; }
 .rss-u .share { padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+/* 세계에서 있었던 일 7일치(2026-12-09): 휴대폰에선 날짜 단추 7개가 한 줄을 나눠 쓴다 */
+@media (max-width: 760px) {
+  #news-days { width: 100%; }
+  #news-days button { flex: 1; padding: 5px 0; font-size: 12.5px; }
+}

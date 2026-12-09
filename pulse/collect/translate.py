@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 KST = ZoneInfo("Asia/Seoul")
 WAIT = timedelta(minutes=30)
+TR_MAX = 120  # 한 번에 옮길 문장 수(7일치를 처음 받을 때 몇 번에 나눠 옮긴다). 최신 날짜부터
 PROMPT = """아래 JSON 객체의 값은 위키백과 'Portal:Current events'의 영어 문장, 주제 이름, 사건 문서의 첫 문단(배경)입니다.
 각 값을 한국어로 옮겨, 같은 키를 가진 JSON 객체 하나만 출력하세요. 설명·코드 블록 표시는 쓰지 마세요.
 - 문장은 '~했습니다', '~밝혔습니다'처럼 합니다체로, 원문에 없는 내용은 더하지 않습니다.
@@ -43,6 +44,11 @@ def apply(news: dict, cache: dict) -> bool:
                     it[dst] = v
                     changed = True
     return changed
+
+
+def batch(todo: dict, cap: int = TR_MAX) -> dict:
+    """옮길 문장 중 앞에서부터 cap개(news.json 순서 = 최신 날짜부터)."""
+    return dict(list(todo.items())[:cap])
 
 
 def ask(prompt: str, payload: dict) -> dict:
@@ -80,10 +86,10 @@ def main():
     recent = ko.get("at") and datetime.now(KST) - datetime.fromisoformat(ko["at"]) < WAIT
     if todo and (not recent or len(todo) > 10) and os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         try:
-            got = call_claude(todo)
+            got = call_claude(batch(todo))
             cache.update(got)
             ko["at"] = datetime.now(KST).isoformat(timespec="minutes")
-            # 위키백과 두 날짜에서 빠진 문장의 번역은 사흘 뒤 지운다(파일 크기)
+            # 위키백과 7일치에서 빠진 문장의 번역은 사흘 뒤 지운다(파일 크기)
             live = {key(s) for d in news.get("days", []) for it in d.get("items", []) for s in (it.get("text"), it.get("topic"), it.get("bg")) if s}
             ko.setdefault("seen", {}).update({k: ko["at"][:10] for k in live})
             old = (datetime.now(KST) - timedelta(days=3)).date().isoformat()
@@ -92,7 +98,7 @@ def main():
                 ko["seen"].pop(k, None)
             kp.write_text(json.dumps(ko, ensure_ascii=False, separators=(",", ":")), "utf-8")
             changed = apply(news, cache) or changed
-            print(f"번역: 새 문장 {len(todo)}개 중 {len(got)}개")
+            print(f"번역: 새 문장 {len(todo)}개 중 {len(got)}개" + (f"(한 번에 {TR_MAX}개씩)" if len(todo) > TR_MAX else ""))
         except Exception as e:  # noqa: BLE001 — 번역이 안 돼도 수집 결과는 그대로 올린다
             print(f"  ! 번역: {e.__class__.__name__}: {e}")
     elif todo:
