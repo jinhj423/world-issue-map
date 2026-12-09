@@ -535,6 +535,13 @@ def build(st: State, out: Path):
         if any(ev):
             week["countries"][iso] = {"e": ev}
     (out / "week.json").write_text(json.dumps(week, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    # 나라별 날짜 기사 수(counts.json, 공개 안 함): 주간 리포트의 월~일 합계용으로 70일 보관
+    cp = out / "counts.json"
+    try:
+        old_counts = json.loads(cp.read_text("utf-8")) if cp.exists() else None
+    except Exception:  # noqa: BLE001
+        old_counts = None
+    cp.write_text(json.dumps(WK.update_counts(old_counts, pulse["days"], cs), separators=(",", ":")), "utf-8")
 
     # 나라 상세: 최근 25시간 인물·장소·출처, 최근 기사 주소
     det = {}

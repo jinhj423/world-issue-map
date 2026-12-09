@@ -1,0 +1,119 @@
+// 주간 리포트(/w/)·이어지는 이슈(/s/)·방문 집계(2026-12-09)
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mockFetch, pulse, brief, detail, news, week, hist, daysj, stories } from "./fixture.mjs";
+import { storyPath, titleOf } from "../src/archive.js";
+import { beaconTag } from "../src/seo.js";
+import worker from "../src/worker.js";
+
+Date.now = () => Date.parse("2026-12-08T23:00+09:00");
+const TOKEN = "0123456789abcdef0123456789abcdef";
+const env = (extra = {}) => ({ ASSETS: { fetch: async () => new Response("", { status: 404 }) }, DATA_BASE: "https://data.test/", ...extra });
+const res = (path, e = env()) => worker.fetch(new Request("https://wp.test" + path), e);
+const get = async (path, e) => (await res(path, e)).text();
+const home = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+const SD = "/s/Sudanese_civil_war_(2023%E2%80%93present)/";
+
+beforeEach(() => mockFetch());
+
+test("주간 리포트가 아직 없으면 언제 나오는지 알린다(자료 메모에 weekly.json이 들어가기 전, 맨 먼저)", async () => {
+  mockFetch({ "pulse.json": pulse, "brief.json": brief, "days.json": daysj });
+  const h = await get("/w/?empty=1");
+  assert.match(h, /월요일/);
+  assert.match(h, /첫 리포트는 12월 14일\(월\)/, "기록 첫날이 12-07(월)이라 그 주가 다 차면 12-14에 나온다");
+});
+
+test("이슈 주소: 위키백과 문서 제목(문단·밑줄 정리) → /s/제목/", () => {
+  assert.equal(titleOf("Sudanese_civil_war_(2023–present)#Peace talks"), "Sudanese civil war (2023–present)");
+  assert.equal(storyPath("Sudanese civil war (2023–present)"), SD);
+  assert.match(app, /encodeURIComponent\(/, "홈 화면 스크립트도 같은 주소를 만든다");
+});
+
+test("이어지는 이슈 목록: 최근 2주 안에 소식이 있는 이슈만, 새 소식 많은 순", async () => {
+  const h = await get("/s/");
+  const a = h.indexOf(`href="${SD}"`), b = h.indexOf('href="/s/2026_Gambian_presidential_election/"');
+  assert.ok(a > 0 && b > a, "수단(3건)이 감비아(1건)보다 먼저");
+  assert.ok(!h.includes("Old_crisis"), "두 달 전 이슈는 목록에서 뺀다");
+  assert.match(h, /수단 내전\(2023년~현재\)/);
+  assert.match(h, /<a href="\/s\/" aria-current="page"|이어지는 이슈/);
+});
+
+test("이슈 페이지: 날짜별 흐름(최신부터), 배경, 관련 나라, 위키백과 출처", async () => {
+  const r = await res(SD);
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.match(h, /<h1>수단 내전\(2023년~현재\)<\/h1>/);
+  const tl = h.slice(h.indexOf('<ol class="stl">'));
+  const d8 = tl.indexOf("12월 8일"), d7 = tl.indexOf("12월 7일"), d1 = tl.indexOf("12월 1일");
+  assert.ok(d8 >= 0 && d7 > d8 && d1 > d7, "날짜 내림차순");
+  assert.match(h, /신속지원군이 엘파셔를 공격했습니다/);
+  assert.match(h, /수단 내전은 2023년 4월/);
+  assert.match(h, /href="\/c\/sd\/"/);
+  assert.match(h, /href="https:\/\/en\.wikipedia\.org\/wiki\/Sudanese_civil_war/);
+  assert.match(h, /CC BY-SA 4\.0/);
+  assert.ok(!/noindex/.test(h), "3건 이상이면 검색 노출");
+  assert.match(h, /class="share"/);
+  assert.match(await get("/s/2026_Gambian_presidential_election/"), /noindex/, "1건뿐이면 검색 제외");
+  const nf = await res("/s/No_such_story/");
+  assert.equal(nf.status, 404);
+  assert.match(await nf.text(), /noindex/);
+  assert.equal((await res("/s/%E0%A4%A/")).status, 404, "깨진 주소도 404");
+  assert.equal(new URL((await res("/s/2026_Gambian_presidential_election")).headers.get("location")).pathname, "/s/2026_Gambian_presidential_election/");
+});
+
+test("주간 리포트 목록과 한 주 페이지", async () => {
+  const idx = await get("/w/");
+  assert.match(idx, /href="\/w\/2026-11-30\/"/);
+  assert.match(idx, /수단 휴전 회담과 미국 보도가 이끈 한 주/);
+  const r = await res("/w/2026-11-30/");
+  assert.equal(r.status, 200);
+  const h = await r.text();
+  assert.match(h, /11월 30일~12월 6일/);
+  assert.match(h, /<h1>수단 휴전 회담과 미국 보도가 이끈 한 주<\/h1>/);
+  assert.match(h, /수단 휴전 회담<\/h3>/);
+  assert.match(h, /▲ 21%/, "지난주 대비 하루 평균 1.21배 → ▲ 21%");
+  assert.match(h, new RegExp(`href="${SD.replace(/[()]/g, "\\$&")}"`), "이어진 이슈 링크");
+  assert.match(h, /AI/);
+  assert.match(h, /기록이 있는 5일/, "기록이 7일이 안 되면 알린다");
+  assert.equal((await res("/w/2026-11-23/")).status, 404);
+  assert.equal(new URL((await res("/w/2026-11-30")).headers.get("location")).pathname, "/w/2026-11-30/");
+});
+
+test("나라 페이지: 지난주 흐름 문단과 주간 리포트 링크, 위키백과 주제는 이슈 페이지로", async () => {
+  const h = await get("/c/kr/");
+  assert.match(h, /지난주 흐름/);
+  assert.match(h, /예산안 처리와 공장 사이버 공격/);
+  assert.match(h, /href="\/w\/2026-11-30\/"/);
+  assert.match(h, /href="\/s\/2026_South_Korean_budget\/"/);
+});
+
+test("홈·바닥글·sitemap 연결", async () => {
+  assert.match(home, /href="\/w\/"/);
+  assert.match(home, /href="\/s\/"/);
+  const x = await get("/sitemap.xml");
+  for (const u of ["/w/", "/w/2026-11-30/", "/s/", SD]) assert.ok(x.includes(`https://wp.test${u}`), u);
+  assert.ok(!x.includes("Gambian"), "얇은 이슈 페이지는 sitemap에서 뺀다");
+  const kr = await get("/c/kr/");
+  for (const u of ["/w/", "/s/"]) assert.ok(kr.includes(`href="${u}"`), `바닥글 ${u}`);
+  const d = await get("/d/");
+  for (const u of ["/w/", "/s/"]) assert.ok(d.slice(d.indexOf("<main")).indexOf(`href="${u}"`) < d.slice(d.indexOf("<main")).indexOf('<ol class="dindex">'), `날짜별 기록 위쪽에 ${u} 안내(머리 '날짜별' 탭에서 바로 찾게)`);
+});
+
+test("방문 집계: 토큰을 넣을 때만 비콘과 방침 항목이 생긴다", async () => {
+  assert.equal(beaconTag({}), "");
+  assert.equal(beaconTag({ CF_BEACON: "<script>" }), "", "토큰 모양이 아니면 넣지 않는다");
+  assert.match(beaconTag({ CF_BEACON: TOKEN }), /static\.cloudflareinsights\.com\/beacon\.min\.js/);
+  let h = await get("/c/kr/");
+  assert.ok(!h.includes("cloudflareinsights"));
+  let pv = await get("/privacy/");
+  assert.ok(!pv.includes("Cloudflare Web Analytics"));
+  assert.match(pv, /방문 통계 도구를 쓰지 않습니다/);
+  h = await get("/c/kr/", env({ CF_BEACON: TOKEN }));
+  assert.match(h, new RegExp(`data-cf-beacon='\\{"token": "${TOKEN}"\\}'`));
+  pv = await get("/privacy/", env({ CF_BEACON: TOKEN }));
+  assert.match(pv, /Cloudflare Web Analytics/);
+  assert.match(pv, /쿠키/);
+  assert.ok(!/방문 통계 도구를 쓰지 않습니다/.test(pv));
+});

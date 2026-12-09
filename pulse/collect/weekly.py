@@ -67,3 +67,15 @@ def update_days(old: dict | None, day: str, entry: dict, keep: int = ARCHIVE_DAY
     if entry.get("items"):
         days[day] = entry
     return {"v": 1, "days": {d: days[d] for d in sorted(days)[-keep:]}}
+
+
+COUNT_DAYS = 70  # 주간 리포트가 이번 주와 지난주를 비교할 수 있게 넉넉히
+
+
+def update_counts(old: dict | None, dates: list, countries: dict, keep: int = COUNT_DAYS) -> dict:
+    """나라별 날짜 기사 수(counts.json, 공개하지 않음). pulse.json의 days·나라별 s(날짜별 기사 수)로 그 날짜들을 덮어쓰고
+    지난 날짜는 그대로 둔다. 주간 리포트가 월~일 합계를 낼 때 쓴다(pulse.json은 최근 7일뿐이라 월요일 아침엔 지난 월요일이 빠진다)."""
+    days = dict((old or {}).get("days") or {})
+    for i, d in enumerate(dates):
+        days[d] = {iso: c["s"][i] for iso, c in countries.items() if len(c.get("s") or []) > i}
+    return {"v": 1, "days": {d: days[d] for d in sorted(days)[-keep:]}}

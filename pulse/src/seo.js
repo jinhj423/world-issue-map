@@ -93,3 +93,11 @@ export function templateRequest(req) {
   for (const k of ["if-none-match", "if-modified-since", "if-match", "if-range"]) h.delete(k);
   return new Request(new URL("/", req.url), { headers: h });
 }
+
+// 방문 집계(Cloudflare Web Analytics): Worker 변수 CF_BEACON에 사이트 토큰(32자리 16진수)을 넣었을 때만 붙는다.
+// 쿠키·브라우저 저장소를 쓰지 않는다. 켜는 커밋에서 legal.js LAST_UPDATED도 그날로 바꾼다.
+export const BEACON_RE = /^[0-9a-f]{32}$/i;
+export function beaconTag(env) {
+  const t = String((env && env.CF_BEACON) || "").trim();
+  return BEACON_RE.test(t) ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${t}"}'></script>` : "";
+}

@@ -15,6 +15,10 @@ export const PROVIDERS = [
     keep: "월드펄스는 이 정보를 받지 않습니다. Google 개인정보처리방침을 따릅니다." },
   { name: "GitHub", origins: ["https://raw.githubusercontent.com"], role: "보도 통계 자료 저장(월드펄스 서버가 받아 옴)",
     data: "방문자 정보는 전달되지 않습니다", keep: "해당 없음" },
+  // 방문 집계: Worker 변수 CF_BEACON이 있을 때만 페이지에 붙고 방침에도 나온다(seo.js beaconTag)
+  { name: "Cloudflare Web Analytics", analytics: true, origins: ["https://static.cloudflareinsights.com", "https://cloudflareinsights.com"], role: "방문 통계(어느 페이지를 얼마나 봤는지)",
+    data: "본 페이지 주소, 들어온 경로(이전 페이지 주소), 브라우저·운영체제·기기 종류, 접속한 나라, 페이지 로딩 시간. 쿠키나 브라우저 저장소를 쓰지 않고, 방문자를 따로 알아보지 않습니다",
+    keep: "운영자는 페이지별 합계 통계만 봅니다. Cloudflare 보관은 Cloudflare 개인정보처리방침을 따릅니다." },
 ];
 
 // 브라우저에 남기는 것(쿠키는 쓰지 않는다)
@@ -29,7 +33,8 @@ const contactHTML = (email) => (email
   ? `<a href="mailto:${esc(email)}">${esc(email)}</a>`
   : "문의 메일은 준비 중입니다. 준비되면 이 자리에 적겠습니다.");
 
-export function privacyBody(email) {
+export function privacyBody(email, { analytics = false } = {}) {
+  const provs = PROVIDERS.filter((p) => analytics || !p.analytics);
   return `
 <section class="card prose">
 <h1>개인정보처리방침</h1>
@@ -38,14 +43,14 @@ export function privacyBody(email) {
 <h2>1. 직접 받는 개인정보</h2>
 <p>없습니다.</p>
 <h2>2. 접속할 때 업체에 전달되는 정보</h2>
-<ul class="plain legal">${PROVIDERS.map((p) => `<li><div><b>${esc(p.name)}</b> — ${esc(p.role)}<br><span>전달되는 정보: ${esc(p.data)}</span><br><span>보관: ${esc(p.keep)}</span></div></li>`).join("")}</ul>
+<ul class="plain legal">${provs.map((p) => `<li><div><b>${esc(p.name)}</b> — ${esc(p.role)}<br><span>전달되는 정보: ${esc(p.data)}</span><br><span>보관: ${esc(p.keep)}</span></div></li>`).join("")}</ul>
 <p>월드펄스는 이 정보로 방문자를 알아보거나 따로 모아 두지 않고, 다른 곳에 팔거나 넘기지 않습니다. 이 업체들의 서버는 미국 등 국외에 있을 수 있습니다.</p>
 <h2>3. 브라우저에 저장하는 것</h2>
 <p>월드펄스는 쿠키를 만들지 않습니다. 아래 네 가지만 이 기기 브라우저에 저장합니다.</p>
 <ul class="plain legal">${STORAGE.map((s) => `<li><div><b>${esc(s.key)}</b> (${esc(s.where)}) — ${esc(s.what)}<br><span>${esc(s.keep)}</span></div></li>`).join("")}</ul>
 <p>브라우저 설정의 사이트 데이터 삭제로 언제든 지울 수 있습니다.</p>
 <h2>4. 광고와 방문 통계</h2>
-<p>지금은 광고와 방문 통계 도구를 쓰지 않습니다. 붙이기 전에 이 방침을 먼저 고치고 시행일을 바꿉니다.</p>
+<p>${analytics ? "방문 통계는 위 2번의 Cloudflare Web Analytics로, 쿠키 없이 페이지별 방문 합계만 봅니다. 광고는 쓰지 않습니다. 광고를 붙이기 전에 이 방침을 먼저 고치고 시행일을 바꿉니다." : "지금은 광고와 방문 통계 도구를 쓰지 않습니다. 붙이기 전에 이 방침을 먼저 고치고 시행일을 바꿉니다."}</p>
 <h2>5. 다른 사이트 링크</h2>
 <p>원문 기사·위키백과·출처 링크를 누르면 그 사이트로 이동하며, 그때부터는 그 사이트의 개인정보처리방침을 따릅니다.</p>
 <h2>6. 이용자의 권리</h2>

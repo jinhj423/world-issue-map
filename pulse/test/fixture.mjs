@@ -25,7 +25,7 @@ export const brief = {
 };
 
 export const detail = { countries: { KR: { p: [["lee", 3]], l: [["seoul", 5]], src: [["yna.co.kr", 9]], a: [] } }, ev: {} };
-export const news = { days: [{ date: "2026-12-07", items: [{ text: "Korea event", ko: "한국 국회가 예산안을 처리했습니다.", c: ["KR"], src: [["Yonhap", "https://en.yna.co.kr/x"]] }] }] };
+export const news = { days: [{ date: "2026-12-07", items: [{ text: "Korea event", ko: "한국 국회가 예산안을 처리했습니다.", c: ["KR"], src: [["Yonhap", "https://en.yna.co.kr/x"]], topic: "2026 South Korean budget", kp: "2026년 한국 예산", wt: "2026_South_Korean_budget#Vote" }] }] };
 // 최근 7일 흐름: 날짜별 두드러진 사건(week.json)과 날짜별 AI 요약 기록(hist.json)
 export const week = { asof: ASOF, days, countries: { KR: { e: [[], [["talks", 30, 2.5], ["protest", 12, 1.0]], [], [], [], [["ban", 40, 14.2]], []] } } };
 // 날짜별 세계 이슈 기록(days.json): 지난 기록 하루. 오늘(12-08)은 brief.json·pulse.json으로 바로 만든다.
@@ -33,7 +33,23 @@ export const daysj = { v: 1, days: { "2026-12-07": { items: [{ t: "지난날 브
 export const hist = { v: 1, days: { "2026-12-07": { KR: { s: "예산안 처리 보도가 많았습니다.", k: ["예산"] } }, "2026-12-08": { KR: { s: "공장 가동이 멈췄다는 보도가 이어졌습니다.", k: ["사이버 공격", "공장"] } } } };
 
 // data()가 부르는 raw 주소를 가짜 자료로 바꿔 준다. now를 주면 Date.now도 그 시각으로 고정한다.
-export function mockFetch(files = { "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news, "week.json": week, "hist.json": hist, "days.json": daysj }) {
+// 이어지는 이슈: 수단 내전(사건 3줄, 검색 노출), 감비아 대선(1줄, 검색 제외)
+export const stories = { v: 1, s: {
+  "Sudanese civil war (2023–present)": { k: "수단 내전(2023년~현재)", bg: "수단 내전은 2023년 4월 군과 신속지원군 사이에서 시작됐습니다.", wu: "https://en.wikipedia.org/wiki/Sudanese_civil_war_(2023%E2%80%93present)", f: "2026-12-01", l: "2026-12-08",
+    i: [{ d: "2026-12-08", t: "신속지원군이 엘파셔를 공격했습니다.", s: [["Reuters", "https://r.test/a"]], c: ["SD"] }, { d: "2026-12-07", t: "휴전 회담이 열렸습니다.", s: [], c: ["SD", "US"] }, { d: "2026-12-01", t: "구호 단체가 철수했습니다.", s: [], c: ["SD"] }] },
+  "2026 Gambian presidential election": { k: "2026년 감비아 대통령 선거", f: "2026-12-06", l: "2026-12-06", i: [{ d: "2026-12-06", t: "감비아 대선 투표가 진행됐습니다.", s: [], c: ["GM"] }] },
+  "Old crisis": { k: "지난 위기", f: "2026-10-01", l: "2026-10-02", i: [{ d: "2026-10-02", t: "오래전 일.", s: [], c: [] }, { d: "2026-10-01", t: "더 오래전 일.", s: [], c: [] }] },
+} };
+// 주간 리포트: 11월 30일~12월 6일 한 주
+export const weeklyj = { v: 1, weeks: { "2026-11-30": {
+  start: "2026-11-30", end: "2026-12-06", at: "2026-12-07T07:10+09:00", days: 5,
+  title: "수단 휴전 회담과 미국 보도가 이끈 한 주", lead: "수단에서 휴전 회담이 열렸고 미국 관련 보도가 가장 많았습니다. 한국은 예산안 처리 보도가 이어졌습니다.",
+  issues: [{ h: "수단 휴전 회담", t: "수단 내전 당사자들이 휴전 회담을 열었다는 보도가 나왔습니다.", c: ["SD"], k: "분쟁·안보" }, { h: "한국 예산안", t: "한국 국회가 예산안을 처리했습니다.", c: ["KR"], k: "정치·선거" }],
+  stats: { dates: ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"],
+    top: [["US", 130000, 1.02], ["KR", 35000, 1.21], ["SD", 4000, null]], surge: [["SD", 3, 2.5]], stories: [["Sudanese civil war (2023–present)", "수단 내전(2023년~현재)", 2]] },
+  cw: { KR: "한국에서는 예산안 처리와 공장 사이버 공격 보도가 한 주 내내 이어졌습니다." } } } };
+
+export function mockFetch(files = { "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news, "week.json": week, "hist.json": hist, "days.json": daysj, "stories.json": stories, "weekly.json": weeklyj }) {
   globalThis.fetch = async (u) => {
     const name = String(u).split("/").pop();
     if (!(name in files)) return new Response("no", { status: 404 });

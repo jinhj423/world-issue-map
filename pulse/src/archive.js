@@ -49,3 +49,31 @@ export function shareTop(p, key, n = 6) {
   return Object.keys(p.countries).filter((i) => ((p.countries[i].c || {})[key] || 0) >= min && p.countries[i].n)
     .map((i) => [i, p.countries[i].c[key] / p.countries[i].n]).sort((a, b) => b[1] - a[1]).slice(0, n);
 }
+
+// 이어지는 이슈(/s/): 위키백과 사건 줄이 가리키는 문서 제목이 열쇠(collect/wiki.py title_of와 같은 정리)
+export const titleOf = (wt) => String(wt || "").split("#")[0].replace(/_/g, " ").replace(/\s+/g, " ").trim();
+export const storyPath = (k) => `/s/${encodeURIComponent(String(k).replace(/ /g, "_"))}/`;
+export function storyKey(seg) {
+  try { return decodeURIComponent(seg).replace(/_/g, " ").trim(); } catch { return null; }
+}
+// 최근 days일 안에 소식이 있는 이슈, 새 소식이 있었던 날 수 → 건수 → 마지막 날 순
+export function activeStories(st, today, days = 14) {
+  const cut = new Date(Date.parse(`${today}T00:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
+  return Object.entries((st && st.s) || {}).map(([k, v]) => {
+    const rec = (v.i || []).filter((x) => x.d >= cut);
+    return { k, v, n: rec.length, dn: new Set(rec.map((x) => x.d)).size };
+  }).filter((x) => x.n).sort((a, b) => b.dn - a.dn || b.n - a.n || (a.v.l < b.v.l ? 1 : -1));
+}
+
+// 주간 리포트(/w/): 월요일 날짜가 열쇠
+export const WEEK_MIN_DAYS = 4; // collect/report.py MIN_DAYS와 같게
+export const mdRange = (a, b) => (a.slice(5, 7) === b.slice(5, 7) ? `${md(a)}~${+b.slice(8, 10)}일` : `${md(a)}~${md(b)}`);
+// 첫 리포트가 나오는 월요일: 기록 첫날부터 그 주 일요일까지 WEEK_MIN_DAYS일 이상 남으면 다음 월요일, 아니면 그다음 월요일
+// (기록은 날마다 쌓이므로 지금 있는 날 수가 아니라 첫날로 셈한다)
+export function firstReportDay(dayKeys) {
+  const ds = [...dayKeys].sort();
+  if (!ds.length) return null;
+  const t = new Date(`${ds[0]}T12:00:00Z`), wd = (t.getUTCDay() + 6) % 7; // 월=0
+  t.setUTCDate(t.getUTCDate() - wd + (7 - wd >= WEEK_MIN_DAYS ? 7 : 14));
+  return t.toISOString().slice(0, 10);
+}

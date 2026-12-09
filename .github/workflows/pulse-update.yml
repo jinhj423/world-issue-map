@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p pulse-out
           if git fetch -q --depth=1 origin pulse-data 2>/dev/null; then
-            for f in state.json pulse.json detail.json calendar.json news.json ko.json brief.json week.json hist.json days.json; do
+            for f in state.json pulse.json detail.json calendar.json news.json ko.json brief.json week.json hist.json days.json stories.json counts.json weekly.json; do
               git show "origin/pulse-data:$f" > "pulse-out/$f" 2>/dev/null || rm -f "pulse-out/$f"
             done
           fi
@@ -42,11 +42,18 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: python3 pulse/collect/translate.py pulse-out
+      - name: 이어지는 이슈 모으기 (위키백과 사건을 문서별로 180일)
+        run: python3 pulse/collect/stories.py pulse-out
       - name: 나라별 AI 요약 (2시간마다, Claude 구독 열쇠가 있을 때만)
         if: env.HAS_CLAUDE == 'true'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: python3 pulse/collect/brief.py pulse-out
+      - name: 주간 리포트 (월요일에 지난주, Claude 구독 열쇠가 있을 때만)
+        if: env.HAS_CLAUDE == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 pulse/collect/report.py pulse-out
       - name: pulse-data 브랜치에 올리기
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,6 +68,7 @@ jobs:
           [ -f pulse-out/week.json ] && cp pulse-out/week.json "$d"/
           [ -f pulse-out/hist.json ] && cp pulse-out/hist.json "$d"/
           [ -f pulse-out/days.json ] && cp pulse-out/days.json "$d"/
+          for f in stories.json counts.json weekly.json; do if [ -f "pulse-out/$f" ]; then cp "pulse-out/$f" "$d"/; fi; done
           cd "$d"
           git init -q -b pulse-data
           git config user.name "pulse-bot"

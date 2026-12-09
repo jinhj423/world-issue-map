@@ -502,6 +502,14 @@
     }
     return items.filter((it) => picked.has(it));
   }
+  // 위키백과 주제 → 이어지는 이슈 페이지(src/archive.js titleOf·storyPath와 같은 규칙)
+  const titleOf = (wt) => String(wt || "").split("#")[0].replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  const storyHref = (k) => `/s/${encodeURIComponent(k.replace(/ /g, "_"))}/`;
+  const topicHTML = (it) => {
+    if (!it.topic) return "";
+    const t = esc(it.kp || it.topic), k = titleOf(it.wt);
+    return k ? `<a class="topic" href="${storyHref(k)}">${t}</a>` : `<span class="topic">${t}</span>`;
+  };
   function renderNews() {
     const days = (N && N.days) || [];
     const day = days.find((d) => d.date === newsDay);
@@ -519,7 +527,7 @@
         if (!g) groups.push((g = [it.cat, []]));
         g[1].push(it);
       }
-      box.innerHTML = groups.map(([c, xs]) => `<div class="ncat"><h3 class="subh">${esc(c)}</h3><ul class="nl">${xs.map((it) => `<li>${(it.c || []).length ? `<span class="nfs">${it.c.slice(0, 3).map((iso) => `<button type="button" class="nf" data-iso="${iso}" title="${esc(name(iso))} 보기" aria-label="${esc(name(iso))} 보기">${flag(iso)}</button>`).join("")}</span>` : ""}<span class="nt">${it.topic ? `<span class="topic">${esc(it.kp || it.topic)}</span>` : ""}${wtext(it)}${srcLinks(it.src)}${bgHTML(it)}</span></li>`).join("")}</ul></div>`).join("");
+      box.innerHTML = groups.map(([c, xs]) => `<div class="ncat"><h3 class="subh">${esc(c)}</h3><ul class="nl">${xs.map((it) => `<li>${(it.c || []).length ? `<span class="nfs">${it.c.slice(0, 3).map((iso) => `<button type="button" class="nf" data-iso="${iso}" title="${esc(name(iso))} 보기" aria-label="${esc(name(iso))} 보기">${flag(iso)}</button>`).join("")}</span>` : ""}<span class="nt">${topicHTML(it)}${wtext(it)}${srcLinks(it.src)}${bgHTML(it)}</span></li>`).join("")}</ul></div>`).join("");
       more.hidden = day.items.length <= shown.length && !newsAll;
       more.textContent = newsAll ? "접기" : `모두 보기 (${day.items.length}건)`;
       more.setAttribute("aria-expanded", newsAll);

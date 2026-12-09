@@ -82,6 +82,11 @@ def recent(news: dict, n: int = FRESH_DAYS) -> list:
     return sorted(news.get("days", []), key=lambda d: d.get("date", ""), reverse=True)[:n]
 
 
+def title_of(wt) -> str:
+    """사건 줄이 가리키는 위키백과 문서 제목(문단 표시 #… 와 밑줄을 뺀 것). 이어지는 이슈의 열쇠로 쓴다."""
+    return re.sub(r"\s+", " ", (wt or "").split("#", 1)[0].replace("_", " ")).strip()
+
+
 def summary_url(title: str) -> str:
     """위키백과 문서 첫 문단(요약) REST 주소."""
     from urllib.parse import quote

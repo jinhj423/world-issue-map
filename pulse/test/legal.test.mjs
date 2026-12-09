@@ -39,7 +39,7 @@ test("개인정보처리방침: 업체·저장 키·시행일, 빈 칸 없음", 
   const r = await get("/privacy/");
   assert.equal(r.status, 200);
   const h = await r.text();
-  for (const p of PROVIDERS) assert.ok(h.includes(p.name), p.name);
+  for (const p of PROVIDERS.filter((x) => !x.analytics)) assert.ok(h.includes(p.name), p.name); // 방문 집계는 켤 때만(weekly-stories.test.mjs)
   for (const s of STORAGE) assert.ok(h.includes(s.key), s.key);
   assert.match(h, /시행일/);
   assert.ok(!h.includes("{{"), "채우지 않은 자리 표시가 남아 있으면 안 된다");

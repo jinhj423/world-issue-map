@@ -3,8 +3,8 @@
 // 비밀값·D1 없음. 공개 저장소의 raw 주소를 60초 메모해 쓴다.
 import { privacyBody, termsBody } from "./legal.js";
 import { REGIONS, REGION_OF } from "./regions.js";
-import { DAY_RE, dow, md, allDays, feedXml, BRIEF_CAT, catOrder, shareTop } from "./archive.js";
-import { templateRequest, esc, clip, originOf, isThin, rankedCountries, neighbors, robotsTxt, sitemapXml, shareTags, ldScript, siteNodes, breadcrumb, pageNode, crumbsNav, health } from "./seo.js";
+import { DAY_RE, dow, md, allDays, feedXml, BRIEF_CAT, catOrder, shareTop, titleOf, storyPath, storyKey, activeStories, mdRange, firstReportDay } from "./archive.js";
+import { templateRequest, esc, clip, originOf, isThin, rankedCountries, neighbors, robotsTxt, sitemapXml, shareTags, ldScript, siteNodes, breadcrumb, pageNode, crumbsNav, health, beaconTag } from "./seo.js";
 
 const REPO = "jinhj423/world-issue-map";
 const RAW = `https://raw.githubusercontent.com/${REPO}/pulse-data/`;
@@ -52,6 +52,9 @@ const safeUrl = (u) => (/^https?:\/\//.test(u) ? u : "#");
 const srcLinks = (src) => (src || []).map(([l, u]) => ` <a class="srcl" href="${esc(safeUrl(u))}" rel="nofollow noopener" target="_blank">${esc(l)}</a>`).join("");
 
 // 무슨 일이 있었나: GDELT 사건 묶음(예시 기사 링크) + 위키백과 주요 사건 중 이 나라 (app.js whatHTML과 같은 모양)
+// 위키백과 주제 이름: 이슈 문서가 있으면 이어지는 이슈 페이지로
+const topicHTML = (it) => { const t = it.topic ? esc(it.kp || it.topic) : "", k = titleOf(it.wt); return t ? (k ? `<a class="topic" href="${esc(storyPath(k))}">${t}</a>` : `<span class="topic">${t}</span>`) : ""; };
+
 function whatHTML(p, n, iso, det, br) {
   const es = (p.countries[iso] || {}).e || [];
   const ai = br && (br.countries || {})[iso];
@@ -64,7 +67,7 @@ function whatHTML(p, n, iso, det, br) {
   const wl = [];
   for (const d of (n && n.days) || []) for (const it of d.items) if ((it.c || []).includes(iso)) wl.push([d.date, it]);
   if (!ai && !chips && !wl.length) return `<div class="what"><h2 class="subh">무슨 일이 있었나</h2><p class="hint">두드러진 사건이 아직 잡히지 않았습니다.</p></div>`;
-  return `<div class="what"><h2 class="subh">무슨 일이 있었나</h2>${aiHTML}${chips ? `<div class="evs">${chips}</div>${evAll}` : ""}${wl.length ? `<ul class="wl">${wl.slice(0, 5).map(([d, it]) => `<li><span class="wd">${dd(d)}</span><span>${it.topic ? `<span class="topic">${esc(it.kp || it.topic)}</span>` : ""}${esc(it.ko || it.text)}${it.ko ? ` <details class="origd"><summary>원문</summary>${esc(it.text)}</details>` : ""}${srcLinks(it.src)}${it.bg ? `<details class="wbg"><summary>배경 보기</summary><p>${esc(it.bgk || it.bg)}</p>${it.wu ? `<a href="${esc(safeUrl(it.wu))}" rel="noopener" target="_blank">위키백과 문서: ${esc(it.wt)}</a>` : ""}</details>` : ""}</span></li>`).join("")}</ul>` : ""}<p class="note">${ai ? `AI 요약은 이 나라를 다룬 기사 제목 ${ai.m}개와 위키백과 사건을 Claude가 읽고 새로 쓴 문장(${String(br.at).slice(11, 16)} 기준)이라 틀릴 수 있습니다. ` : ""}${chips ? "사건 종류는 GDELT가 기사 첫머리 문장을 기계로 분류한 것이라 틀릴 수 있습니다. 숫자는 그 사건을 다룬 기사 수입니다." : ""}${wl.length ? `${chips ? " " : ""}문장은 위키백과 주요 사건(CC BY-SA 4.0)${wl.some(([, it]) => it.ko) ? "을 AI로 옮긴 것" : "의 영어 원문"}입니다.` : ""}</p></div>`;
+  return `<div class="what"><h2 class="subh">무슨 일이 있었나</h2>${aiHTML}${chips ? `<div class="evs">${chips}</div>${evAll}` : ""}${wl.length ? `<ul class="wl">${wl.slice(0, 5).map(([d, it]) => `<li><span class="wd">${dd(d)}</span><span>${topicHTML(it)}${esc(it.ko || it.text)}${it.ko ? ` <details class="origd"><summary>원문</summary>${esc(it.text)}</details>` : ""}${srcLinks(it.src)}${it.bg ? `<details class="wbg"><summary>배경 보기</summary><p>${esc(it.bgk || it.bg)}</p>${it.wu ? `<a href="${esc(safeUrl(it.wu))}" rel="noopener" target="_blank">위키백과 문서: ${esc(it.wt)}</a>` : ""}</details>` : ""}</span></li>`).join("")}</ul>` : ""}<p class="note">${ai ? `AI 요약은 이 나라를 다룬 기사 제목 ${ai.m}개와 위키백과 사건을 Claude가 읽고 새로 쓴 문장(${String(br.at).slice(11, 16)} 기준)이라 틀릴 수 있습니다. ` : ""}${chips ? "사건 종류는 GDELT가 기사 첫머리 문장을 기계로 분류한 것이라 틀릴 수 있습니다. 숫자는 그 사건을 다룬 기사 수입니다." : ""}${wl.length ? `${chips ? " " : ""}문장은 위키백과 주요 사건(CC BY-SA 4.0)${wl.some(([, it]) => it.ko) ? "을 AI로 옮긴 것" : "의 영어 원문"}입니다.` : ""}</p></div>`;
 }
 
 // 선 그래프 경로(app.js line과 같은 계산)
@@ -177,7 +180,7 @@ async function homePage(req, env, ed) {
     .on("head", { element(el) { el.append(ld, { html: true }); } })
     .on('meta[property="og:url"]', { element(el) { el.setAttribute("content", origin + e.path); } })
     .on('meta[property="og:image"]', { element(el) { el.setAttribute("content", `${origin}/og.png`); } })
-    .on("body", { element(el) { el.setAttribute("data-ed", ed); } })
+    .on("body", { element(el) { el.setAttribute("data-ed", ed); const b = beaconTag(env); if (b) el.append(b, { html: true }); } })
     .on("title", { element(el) { el.setInnerContent(title); } })
     .on('meta[name="description"]', { element(el) { el.setAttribute("content", desc); } })
     .on('meta[property="og:title"]', { element(el) { el.setAttribute("content", title); } })
@@ -203,7 +206,7 @@ async function homePage(req, env, ed) {
 }
 
 // 바닥글 링크 줄 — public/index.html 바닥글과 같아야 한다(test/worker.test.mjs가 확인)
-const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/t/">분야별</a> · <a href="/d/">날짜별 기록</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
+const FOOT_LINKS = `<p>보도량 통계이며 투자 권유가 아닙니다. <a href="/about/">세는 방법과 출처</a> · <a href="/c/">모든 나라</a> · <a href="/t/">분야별</a> · <a href="/d/">날짜별 기록</a> · <a href="/w/">주간 리포트</a> · <a href="/s/">이어지는 이슈</a> · <a href="/privacy/">개인정보처리방침</a> · <a href="/terms/">이용약관</a></p>`;
 
 // 나라·목록·안내 페이지의 공통 틀. robots로 검색 제외, ld로 구조화 데이터를 붙인다.
 // 머리 탭(public/index.html과 같은 순서·이름 — test/nav.test.mjs)
@@ -221,12 +224,12 @@ function shell(req, env, title, desc, body, canonical, { status = 200, robots = 
 <header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="화면 고르기">${TABS.map(([h, l]) => `<a href="${h}"${canonical === h ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
 <main class="wrap">${body}</main>
 <footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>${FOOT_LINKS}</footer>
-</body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
+${beaconTag(env)}</body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
 }
 
 // 최근 7일 흐름: 날짜마다 기사량 막대 + 그날 AI 한 줄·핵심어(hist.json) + 두드러진 사건(week.json) + 위키백과 사건(news.json), 최신 날짜부터
 const DOW = "일월화수목금토";
-function weekHTML(p, iso, wk, hi, nws) {
+function weekHTML(p, iso, wk, hi, nws, wsum = "") {
   const c = p.countries[iso];
   if (!c || !(c.s || []).length) return "";
   const days = p.days, max = Math.max(1, ...c.s), today = p.asof.slice(0, 10); // 자정을 넘긴 기준 시각이면 마지막 날은 오늘이 아니다
@@ -250,11 +253,11 @@ function weekHTML(p, iso, wk, hi, nws) {
   }).reverse().join("");
   const note = `기사 수는 그날(한국 시간) ${esc(josa((p.meta[iso] || {}).ko || iso, "을", "를"))} 다룬 전 세계 기사이고 마지막 날은 ${clockKo(p.asof)}까지입니다. 사건 종류는 GDELT 기계 분류이며 '평소'는 최근 7일 중앙값과 비교했습니다.`
     + (aiDays ? " 날짜별 AI 요약은 그날 마지막으로 쓴 것입니다." : "") + (aiDays < days.length ? " AI 요약은 날마다 쌓이는 중이라 앞 날짜는 사건 종류만 보입니다." : "");
-  return `<section class="card wk" aria-labelledby="h-wk"><div class="ch"><h2 id="h-wk">최근 7일 흐름</h2><span class="hint">최신 날짜부터</span></div><ol class="wk-l">${rows}</ol><p class="note">${note}</p></section>`;
+  return `<section class="card wk" aria-labelledby="h-wk"><div class="ch"><h2 id="h-wk">최근 7일 흐름</h2><span class="hint">최신 날짜부터</span></div>${wsum}<ol class="wk-l">${rows}</ol><p class="note">${note}</p></section>`;
 }
 
 async function countryPage(req, env, iso) {
-  const [p, d, nws, br, wk, hi] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json"), data("week.json"), data("hist.json")]);
+  const [p, d, nws, br, wk, hi, wj] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json"), data("week.json"), data("hist.json"), data("weekly.json")]);
   if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/", { status: 503, robots: "noindex" });
   const m = p.meta[iso];
   if (!m) return shell(req, env, "없는 나라 | 월드펄스", "월드펄스에 없는 나라 코드입니다.", `<section class="card prose"><h1>없는 나라 코드입니다</h1><p class="lead">주소를 확인하거나 <a href="/c/">모든 나라</a>에서 나라를 골라 주세요.</p></section>`, "/c/", { status: 404, robots: "noindex" });
@@ -301,7 +304,7 @@ async function countryPage(req, env, iso) {
     <div><span class="dv">${c.t == null ? "없음" : c.t.toFixed(1)}</span><span class="dl">논조${c.dt == null ? "" : Math.abs(c.dt) < 0.05 ? ", 평소와 같음" : `, 평소보다 ${c.dt > 0 ? "+" : ""}${c.dt.toFixed(1)}`}</span></div>
   </div>
 </section>
-${weekHTML(p, iso, wk, hi, nws)}
+${weekHTML(p, iso, wk, hi, nws, weekSum(p, wj, iso))}
 <section class="card">
   <div class="det">
     <div>
@@ -381,7 +384,7 @@ async function dayIndex(req, env) {
   const title = "날짜별 세계 이슈 기록 | 월드펄스", desc = "그날 전 세계 언론이 많이 다룬 일을 AI가 정리한 브리핑과 많이 다룬 나라를 날짜별로 모았습니다.";
   const rows = keys.map((d) => `<li><a href="/d/${d}/"><span class="di-d">${+d.slice(5, 7)}.${d.slice(8, 10)} <small>${dow(d)}</small></span><span class="di-t">${esc((days[d].items[0] || {}).t || "")}</span><span class="di-n">${days[d].items.length}줄</span></a></li>`).join("");
   const body = `${crumbsNav(trail)}
-<section class="card prose"><h1>날짜별 세계 이슈 기록</h1><p class="lead">그날 마지막으로 정리한 AI 브리핑과 많이 다룬 나라입니다. 하루가 지날 때마다 한 줄씩 쌓입니다.</p></section>
+<section class="card prose"><h1>날짜별 세계 이슈 기록</h1><p class="lead">그날 마지막으로 정리한 AI 브리핑과 많이 다룬 나라입니다. 하루가 지날 때마다 한 줄씩 쌓입니다. 한 주를 묶어 본 글은 <a href="/w/">주간 리포트</a>에서, 여러 날 이어진 사건은 <a href="/s/">이어지는 이슈</a>에서 볼 수 있습니다.</p></section>
 <section class="card"><ol class="dindex">${rows || `<li class="state">아직 기록이 없습니다.</li>`}</ol></section>
 <section class="card rssn"><h2 class="subh">RSS로 받아 보기</h2><p>Feedly·Inoreader 같은 RSS 앱에 아래 주소를 넣으면 새 날짜 기록이 올라올 때마다 앱에서 받아 볼 수 있습니다. 주소를 브라우저에서 바로 열면 앱용 코드가 보입니다.</p><p class="rss-u"><span>${esc(origin)}/feed.xml</span><button type="button" class="share copy" data-url="/feed.xml" data-copy aria-label="RSS 주소 복사하기"><span>주소 복사</span></button></p></section>`;
   return shell(req, env, title, desc, body, "/d/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/d/", "CollectionPage", title, desc, p && p.asof)] });
@@ -497,21 +500,136 @@ function aboutPage(req, env) {
   return shell(req, env, title, desc, body, "/about/", { ld: [breadcrumb(origin, [["월드펄스", "/"], ["방법과 출처", null]]), pageNode(origin, "/about/", "AboutPage", title, desc)] });
 }
 
+// ── 이어지는 이슈(위키백과 사건을 문서별로, collect/stories.py) ──
+const STORY_MIN = 3; // 사건 줄이 이보다 적은 이슈는 검색 제외(얇은 페이지)
+const storyName = (k, v) => v.k || k;
+function topCountries(items, n) {
+  const c = {};
+  for (const x of items || []) for (const iso of x.c || []) c[iso] = (c[iso] || 0) + 1;
+  return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, n);
+}
+const wikiUrl = (k) => `https://en.wikipedia.org/wiki/${encodeURIComponent(k.replace(/ /g, "_"))}`;
+
+async function storyIndex(req, env) {
+  const [p, st] = await Promise.all([data("pulse.json"), data("stories.json")]);
+  const origin = originOf(req, env);
+  const today = p ? p.asof.slice(0, 10) : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const trail = [["월드펄스", "/"], ["이어지는 이슈", null]];
+  const title = "이어지는 세계 이슈 — 사건 흐름을 날짜별로 | 월드펄스";
+  const desc = "위키백과 편집자들이 날마다 정리하는 세계 주요 사건을 같은 이슈끼리 묶어, 전쟁·선거·재난이 어떻게 이어지는지 날짜별로 보여 줍니다.";
+  const rows = activeStories(st, today).slice(0, 80).map(({ k, v, n, dn }) => `<li><a href="${esc(storyPath(k))}"><span class="si-n">${esc(storyName(k, v))}</span><span class="si-m">${md(v.f)}부터 · 최근 2주 ${dn}일 ${n}건</span><span class="si-t">${esc(((v.i || [])[0] || {}).t || "")}</span></a><span class="si-f">${topCountries(v.i, 3).map((iso) => flag(iso)).join("")}</span></li>`).join("");
+  const body = `${crumbsNav(trail)}
+<section class="card prose"><h1>이어지는 이슈</h1><p class="lead">위키백과 편집자들이 날마다 정리하는 주요 사건을 같은 이슈끼리 묶었습니다. 최근 2주 안에 새 소식이 있는 이슈를, 소식이 있었던 날이 많은 순서로 보여 줍니다.</p></section>
+<section class="card"><ol class="sindex">${rows || `<li class="state">아직 모인 이슈가 없습니다.</li>`}</ol><p class="note">같은 위키백과 문서가 붙은 사건 줄을 한 이슈로 묶었습니다. 문장은 위키백과 'Portal:Current events'(CC BY-SA 4.0)를 Claude(AI)로 한국어로 옮긴 것입니다.</p></section>`;
+  return shell(req, env, title, desc, body, "/s/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/s/", "CollectionPage", title, desc, p && p.asof)] });
+}
+
+async function storyPage(req, env, seg, url) {
+  const [p, st] = await Promise.all([data("pulse.json"), data("stories.json")]);
+  const k = storyKey(seg), v = k && st && st.s ? st.s[k] : null;
+  if (!v) return shell(req, env, "찾는 이슈가 없습니다 | 월드펄스", "이 이슈 기록이 없습니다.", `<section class="card prose"><h1>찾는 이슈가 없습니다</h1><p class="lead"><a href="/s/">이어지는 이슈</a>에서 골라 주세요. 180일 넘게 새 소식이 없는 이슈는 지워집니다.</p></section>`, "/s/", { status: 404, robots: "noindex" });
+  const path = storyPath(k);
+  if (url.pathname !== path) return Response.redirect(new URL(path, url).href, 301);
+  const origin = originOf(req, env), name = storyName(k, v), items = v.i || [];
+  const dates = [...new Set(items.map((x) => x.d))];
+  const nm = (iso) => (p ? koName(p, iso) : esc(iso));
+  const trail = [["월드펄스", "/"], ["이어지는 이슈", "/s/"], [name, null]];
+  const title = `${name} — 날짜별 흐름 | 월드펄스`;
+  const desc = clip(`${name}: ${(items[0] || {}).t || ""} ${md(v.f)}부터 ${dates.length}일 동안의 사건을 날짜별로 정리했습니다.`, 155);
+  const groups = dates.map((d) => `<li><h2 class="st-d">${md(d)} <small>${dow(d)}</small></h2><ul>${items.filter((x) => x.d === d).map((x) => `<li>${esc(x.t)}${srcLinks(x.s)}</li>`).join("")}</ul></li>`).join("");
+  const cs = topCountries(items, 8);
+  const body = `${crumbsNav(trail)}
+<section class="card storyp">
+  <div class="dh"><h1>${esc(name)}</h1>${shareBtn(`${name} — 월드펄스`)}</div>
+  <p class="lead">${mdRange(v.f, v.l)} · 소식이 있었던 날 ${dates.length}일, 사건 ${items.length}건 · 위키백과 문서 <a href="${esc(safeUrl(v.wu || wikiUrl(k)))}" rel="noopener" target="_blank">${esc(k)}</a></p>
+  ${cs.length ? `<p class="st-c">${cs.map((iso) => `<a href="/c/${iso.toLowerCase()}/">${flag(iso)}${nm(iso)}</a>`).join("")}</p>` : ""}
+  ${v.bg ? `<h2 class="subh gap">배경</h2><p class="st-bg">${esc(v.bg)}</p>` : ""}
+  <h2 class="subh gap">날짜별 흐름 <span class="hint">최신부터</span></h2>
+  <ol class="stl">${groups}</ol>
+  <p class="note">같은 위키백과 문서가 붙은 사건 줄을 한 이슈로 묶었습니다. 문장과 배경은 위키백과 'Portal:Current events'와 문서 첫 문단(CC BY-SA 4.0)을 Claude(AI)로 한국어로 옮긴 것이라 어색할 수 있습니다. 날짜는 위키백과 기준(UTC)이고, 180일 넘은 줄은 지웁니다.</p>
+</section>`;
+  return shell(req, env, title, desc, body, path, { robots: items.length < STORY_MIN ? "noindex,follow" : "", ld: [breadcrumb(origin, trail), pageNode(origin, path, "WebPage", title, desc, v.l)] });
+}
+
+// ── 주간 리포트(collect/report.py, 월요일마다 지난주) ──
+const weeksOf = (wj) => Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? -1 : 1));
+const lastMonday = (asof) => { const t = new Date(`${asof.slice(0, 10)}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7) - 7); return t.toISOString().slice(0, 10); };
+// 나라 페이지 '최근 7일 흐름' 위: 가장 최근 주간 리포트의 그 나라 문단(2주 넘게 지난 것은 보이지 않음)
+function weekSum(p, wj, iso) {
+  const w = weeksOf(wj).pop();
+  if (!w || !(w.cw || {})[iso]) return "";
+  if (p && Date.parse(`${w.end}T23:59:59+09:00`) < Date.parse(p.asof) - 14 * 864e5) return "";
+  const label = p && w.start === lastMonday(p.asof) ? "지난주 흐름" : "한 주 흐름";
+  return `<p class="wk-sum"><b>${label}</b> <span class="hint">${mdRange(w.start, w.end)} · AI 정리</span><br>${esc(w.cw[iso])} <a href="/w/${w.start}/">주간 리포트</a></p>`;
+}
+
+async function weekIndex(req, env) {
+  const [p, wj, dj, br] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json")]);
+  const ws = weeksOf(wj).reverse(), origin = originOf(req, env), trail = [["월드펄스", "/"], ["주간 리포트", null]];
+  const title = "주간 리포트 — 지난주 세계 이슈 정리 | 월드펄스";
+  const desc = "매주 월요일, 지난 한 주(월~일) 전 세계 언론이 많이 다룬 일과 이어진 이슈, 많이 다룬 나라를 AI가 정리합니다.";
+  const first = firstReportDay(Object.keys(p ? allDays(dj, br, p) : (dj && dj.days) || {}));
+  const rows = ws.map((w) => `<li><a href="/w/${w.start}/"><span class="wi-d">${mdRange(w.start, w.end)}</span><span class="wi-t">${esc(w.title)}</span><span class="wi-l">${esc(clip(w.lead, 90))}</span></a></li>`).join("");
+  const body = `${crumbsNav(trail)}
+<section class="card prose"><h1>주간 리포트</h1><p class="lead">매주 월요일 아침, 지난 한 주(월~일)를 한 편으로 정리합니다. 그 주의 큰 이슈 다섯 가지, 많이 다룬 나라와 지난주 대비, 평소보다 크게 늘었던 곳, 이어진 이슈가 들어갑니다.</p></section>
+<section class="card"><ol class="windex">${rows || `<li class="state">매주 월요일 아침에 지난주(월~일) 리포트가 올라옵니다.${first ? ` 첫 리포트는 ${md(first)}(월)에 나옵니다.` : ""}</li>`}</ol></section>`;
+  return shell(req, env, title, desc, body, "/w/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/w/", "CollectionPage", title, desc, ws[0] && ws[0].at)] });
+}
+
+async function weekPage(req, env, start) {
+  const [p, wj, dj, br, st] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json"), data("stories.json")]);
+  const ws = weeksOf(wj), w = ws.find((x) => x.start === start);
+  if (!w) return shell(req, env, "주간 리포트가 없는 주 | 월드펄스", "이 주의 리포트가 없습니다.", `<section class="card prose"><h1>이 주의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
+  const i = ws.indexOf(w), prev = ws[i - 1], next = ws[i + 1];
+  const origin = originOf(req, env), range = mdRange(w.start, w.end), path = `/w/${w.start}/`;
+  const trail = [["월드펄스", "/"], ["주간 리포트", "/w/"], [range, null]];
+  const title = `${range} 세계 이슈 주간 리포트 — ${w.title} | 월드펄스`;
+  const desc = clip(`${range} 한 주 세계 이슈: ${w.lead}`, 155);
+  const nm = (iso) => (p ? koName(p, iso) : esc(iso));
+  const cl = (iso) => `<a href="/c/${iso.toLowerCase()}/">${flag(iso)}${nm(iso)}</a>`;
+  const vs = (r) => (r == null ? "" : Math.abs(r - 1) < 0.005 ? ' <b>비슷</b>' : ` <b class="${r > 1 ? "up" : "down"}">${r > 1 ? "▲" : "▼"} ${Math.abs(Math.round((r - 1) * 100))}%</b>`);
+  const s = w.stats || {};
+  const issues = (w.issues || []).map((x) => `<li><h3>${esc(x.h)}</h3><p>${esc(x.t)}</p>${x.k || (x.c || []).length ? `<p class="wr-m">${x.k ? `<span class="tag">${esc(x.k)}</span>` : ""}${(x.c || []).map(cl).join("")}</p>` : ""}</li>`).join("");
+  const top = (s.top || []).map(([iso, n, r], k) => `<li><span>${k + 1}. ${cl(iso)}</span><span class="v">${fmt(n)}건${vs(r)}</span></li>`).join("");
+  const surge = (s.surge || []).map(([iso, dn, r]) => `<li><span>${cl(iso)}</span><span class="v">${dn}일 · 최대 <b class="up">${Number(r).toFixed(1)}배</b></span></li>`).join("") || `<li><span class="v">평소의 1.6배를 넘은 곳이 없었습니다.</span></li>`;
+  const sts = (s.stories || []).map(([k, name, n]) => { const v = st && st.s && st.s[k]; return `<li>${v ? `<a href="${esc(storyPath(k))}">${esc(v.k || name)}</a>` : esc(name)} <span class="hint">이 주 ${n}건</span></li>`; }).join("");
+  const days = p ? allDays(dj, br, p) : (dj && dj.days) || {};
+  const dl = (s.dates || []).filter((d) => days[d]).map((d) => `<a href="/d/${d}/">${md(d)} <small>${dow(d)}</small></a>`).join("");
+  const body = `${crumbsNav(trail)}
+<article class="card weekp">
+  <p class="kicker">주간 리포트 · ${range}</p>
+  <div class="dh"><h1>${esc(w.title)}</h1>${shareBtn(`${range} 주간 리포트 — 월드펄스`)}</div>
+  <p class="lead">${esc(w.lead)}</p>
+  <h2 class="subh gap">이번 주 큰 이슈</h2><ol class="wr-i">${issues}</ol>
+  <div class="cols2 gap">
+    <div><h2 class="subh">많이 다룬 나라 <span class="hint">주간 기사 수 · 지난주 대비</span></h2><ol class="plain">${top}</ol></div>
+    <div><h2 class="subh">평소보다 크게 늘었던 곳 <span class="hint">늘어난 날 · 최대 배수</span></h2><ol class="plain">${surge}</ol></div>
+  </div>
+  ${sts ? `<h2 class="subh gap">이 주 이어진 이슈</h2><ul class="plain wr-s">${sts}</ul>` : ""}
+  ${dl ? `<h2 class="subh gap">날짜별 브리핑</h2><p class="wr-d">${dl}</p>` : ""}
+  <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${mdRange(prev.start, prev.end)}</a>` : "<span></span>"}<a href="/w/">모든 주</a>${next ? `<a rel="next" href="/w/${next.start}/">${mdRange(next.start, next.end)} →</a>` : "<span></span>"}</nav>
+  <p class="note">제목·흐름·큰 이슈는 Claude(AI)가 이 주의 날짜별 AI 브리핑과 보도 통계, 위키백과 사건을 읽고 새로 쓴 글이라 틀릴 수 있습니다. 기사 수는 GDELT 전 세계 기사(한국 날짜 월~일)이고, 지난주 대비는 하루 평균끼리 비교했습니다. 투자 권유가 아닙니다.${w.days < 7 ? ` 이 주는 기록이 있는 ${w.days}일만 반영했습니다.` : ""} <a href="/about/">세는 방법과 출처</a></p>
+</article>`;
+  return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), { ...pageNode(origin, path, "WebPage", title, desc, w.at), datePublished: w.at || w.end }] });
+}
+
 async function sitemap(req, env) {
-  const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
+  const [p, br, dj, st, wj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json"), data("stories.json"), data("weekly.json")]);
   const today = p ? p.asof.slice(0, 10) : null;
+  const weeks = Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? 1 : -1)).map((w) => [`/w/${w.start}/`, w.at ? w.at.slice(0, 10) : w.end]);
+  const sts = Object.entries((st && st.s) || {}).filter(([, v]) => (v.i || []).length >= STORY_MIN).map(([k, v]) => [storyPath(k), v.l]);
   const days = p ? Object.keys(allDays(dj, br, p)).sort().reverse().map((d) => [`/d/${d}/`, d]) : [];
   const cats = p ? catOrder(p).map((k) => [`/t/${k}/`, today]) : [];
-  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", ["/t/", today], ...cats, ["/d/", today], ...days, "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
+  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", ["/t/", today], ...cats, ["/d/", today], ...days, ["/w/", weeks.length ? weeks[0][1] : today], ...weeks, ["/s/", today], ...sts, "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
 }
 
 // 슬래시 없는 주소·옛 주소는 정규 주소로 보낸다(같은 화면이 두 주소로 잡히지 않게)
-const CANON = { "/invest": "/invest/", "/about": "/about/", "/index.html": "/", "/c": "/c/", "/privacy": "/privacy/", "/terms": "/terms/", "/d": "/d/", "/t": "/t/" };
+const CANON = { "/invest": "/invest/", "/about": "/about/", "/index.html": "/", "/c": "/c/", "/privacy": "/privacy/", "/terms": "/terms/", "/d": "/d/", "/t": "/t/", "/w": "/w/", "/s": "/s/" };
 function canonRedirect(url) {
   let to = CANON[url.pathname];
   const m = url.pathname.match(/^\/c\/([A-Za-z]{2})\/?$/);
   if (!to && m && url.pathname !== `/c/${m[1].toLowerCase()}/`) to = `/c/${m[1].toLowerCase()}/`;
-  const dt = url.pathname.match(/^\/(d\/\d{4}-\d{2}-\d{2}|t\/[a-z]+)$/);
+  const dt = url.pathname.match(/^\/(d\/\d{4}-\d{2}-\d{2}|t\/[a-z]+|w\/\d{4}-\d{2}-\d{2}|s\/[^/]+)$/);
   if (!to && dt) to = `/${dt[1]}/`;
   return to ? Response.redirect(new URL(to + url.search, url).href, 301) : null;
 }
@@ -542,11 +660,17 @@ export default {
     if (path === "/t/") return catIndex(req, env);
     const tm = path.match(/^\/t\/([a-z]+)\/$/);
     if (tm) return catPage(req, env, tm[1]);
+    if (path === "/w/") return weekIndex(req, env);
+    const wm = path.match(/^\/w\/(\d{4}-\d{2}-\d{2})\/$/);
+    if (wm) return weekPage(req, env, wm[1]);
+    if (path === "/s/") return storyIndex(req, env);
+    const sm = path.match(/^\/s\/([^/]+)\/$/);
+    if (sm) return storyPage(req, env, sm[1], url);
     if (path === "/feed.xml") {
       const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
       return new Response(feedXml(originOf(req, env), p ? allDays(dj, br, p) : {}), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });
     }
-    if (path === "/privacy/") return shell(req, env, "개인정보처리방침 | 월드펄스", "월드펄스가 접속 정보를 어디에 어떻게 전달하고 브라우저에 무엇을 저장하는지", privacyBody(env.CONTACT_EMAIL), "/privacy/");
+    if (path === "/privacy/") return shell(req, env, "개인정보처리방침 | 월드펄스", "월드펄스가 접속 정보를 어디에 어떻게 전달하고 브라우저에 무엇을 저장하는지", privacyBody(env.CONTACT_EMAIL, { analytics: !!beaconTag(env) }), "/privacy/");
     if (path === "/terms/") return shell(req, env, "이용약관 | 월드펄스", "월드펄스 이용 조건, 정보의 성격, 저작권과 출처", termsBody(env.CONTACT_EMAIL), "/terms/");
     if (path === "/sitemap.xml") return sitemap(req, env);
     if (path === "/robots.txt") return new Response(robotsTxt(originOf(req, env)), { headers: { "content-type": "text/plain" } });
