@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import calendar_build as cb
@@ -132,3 +132,18 @@ def add_values(items: list[dict], S: dict) -> None:
             it["actual"] = act
         if prev:
             it["prev"] = prev
+
+
+def KST_DT(s: str) -> datetime:
+    return datetime.fromisoformat(s).replace(tzinfo=ZoneInfo("Asia/Seoul"))
+
+
+def waiting(items: list[dict], built: datetime, now: datetime) -> bool:
+    """수치를 붙이는 지표가 발표됐는데(15분 지남, 하루 안) 일정을 그 전에 만들었고 결과가 비었으면 True — 6시간을 기다리지 않는다."""
+    for it in items:
+        if it.get("title") not in VALUES or it.get("actual") or not it.get("time"):
+            continue
+        t = KST_DT(f"{it['date']}T{it['time']}")
+        if built < t and t + timedelta(minutes=15) <= now <= t + timedelta(hours=24):
+            return True
+    return False

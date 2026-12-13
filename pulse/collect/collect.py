@@ -634,8 +634,10 @@ def calendar(out: Path) -> bool:
     if p.exists():
         try:
             old = json.loads(p.read_text("utf-8"))
-            age = datetime.now(KST) - datetime.fromisoformat(old["updated"])
-            if age < timedelta(hours=6) and old.get("v") == CAL_V:
+            built = datetime.fromisoformat(old["updated"])
+            import econcal as EC
+            due = EC.waiting(old.get("items", []), built, datetime.now(KST))  # 지표 발표 직후면 결과를 받으러 간다
+            if datetime.now(KST) - built < timedelta(hours=6) and old.get("v") == CAL_V and not due:
                 return False
         except Exception:  # noqa: BLE001
             pass

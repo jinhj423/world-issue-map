@@ -43,10 +43,12 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
       cols: [...document.querySelectorAll("#inv .icol")].map((c) => Math.round(c.getBoundingClientRect().top)),
       iss: document.querySelectorAll("#iss .iis").length + document.querySelectorAll("#iss .state").length,
       cal: document.querySelectorAll("#cal-list li").length,
+      mkt: (() => { const m = document.querySelector("#imkt"); return m && !m.hidden ? { src: m.textContent.includes("ECB 통계"), wide: [...m.querySelectorAll(".ig1")].some((x) => x.getBoundingClientRect().right > innerWidth) } : null; })(),
     }));
     const tag = `${vw}px /invest/`;
     ok(r.sw <= vw, `${tag} 가로 넘침 없음 (${r.sw})`);
     ok(r.iss > 0 && r.cal > 0, `${tag} 이슈·일정 칸이 채워짐 (이슈 ${r.iss}, 일정 ${r.cal})`);
+    ok(r.mkt && r.mkt.src && !r.mkt.wide, `${tag} 금리·환율 줄: 보이고, ECB 출처 표기, 화면 밖으로 안 나감 ${JSON.stringify(r.mkt)}`);
     if (vw >= 1440) ok(r.cols.length === 3 && Math.max(...r.cols) < vh * 0.4 && new Set(r.cols).size === 1, `${tag} 세 칸이 나란히 첫 화면 위쪽에서 시작 ${JSON.stringify(r.cols)}`);
     ok(errs.length === 0, `${tag} 스크립트 오류 없음 ${JSON.stringify(errs)}`);
     await pg.close();

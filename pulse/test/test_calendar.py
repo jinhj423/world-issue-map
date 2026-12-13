@@ -93,3 +93,26 @@ class Census(unittest.TestCase):
         finally:
             EC.cb.get = old
         self.assertEqual([(x["date"], x["time"], x["title"], x.get("period")) for x in xs], [("2026-12-16", "22:30", "미국 소매판매", "2026년 11월")])
+
+
+class WaitingForValue(unittest.TestCase):
+    """발표 직후에는 6시간을 기다리지 않고 결과 수치를 받으러 간다."""
+    IT = [{"date": "2026-12-15", "time": "22:30", "title": "미국 생산자물가(PPI)", "period": "2026년 11월"}]
+
+    def at(self, s):
+        return EC.KST_DT(s)
+
+    def test_due_after_release(self):
+        self.assertTrue(EC.waiting(self.IT, self.at("2026-12-15T22:00"), self.at("2026-12-15T22:45")))
+
+    def test_not_before_release_or_too_soon(self):
+        self.assertFalse(EC.waiting(self.IT, self.at("2026-12-15T20:00"), self.at("2026-12-15T22:20")))
+        self.assertFalse(EC.waiting(self.IT, self.at("2026-12-15T22:00"), self.at("2026-12-15T22:35")))
+
+    def test_not_when_built_after_release_or_has_value(self):
+        self.assertFalse(EC.waiting(self.IT, self.at("2026-12-15T22:50"), self.at("2026-12-15T23:30")))
+        self.assertFalse(EC.waiting([dict(self.IT[0], actual="x")], self.at("2026-12-15T22:00"), self.at("2026-12-15T22:45")))
+
+    def test_ignores_items_without_values(self):
+        it = [{"date": "2026-12-16", "time": "22:30", "title": "미국 소매판매"}]
+        self.assertFalse(EC.waiting(it, self.at("2026-12-16T22:00"), self.at("2026-12-16T23:00")))
