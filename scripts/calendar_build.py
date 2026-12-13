@@ -170,7 +170,11 @@ def census() -> list[dict]:
                     day, t = at_et(d, hh, int(tm.group(2)))
                 else:
                     day, t = d.isoformat(), "—"
-                out.append(item(day, t, "US", "econ", title, imp, CENSUS_URL))
+                # 시각 뒤에 오는 '달 연도'가 자료 기간(예: December 16, 2026 | 8:30 AM | November 2026)
+                after = near[(tm.end() if tm else dm.end()):]
+                pm = re.search(r"\b([A-Z][a-z]+) (\d{4})\b(?!,)", after)
+                kw = {"period": f"{pm.group(2)}년 {MONTHS[pm.group(1).lower()]}월"} if pm and pm.group(1).lower() in MONTHS else {}
+                out.append(item(day, t, "US", "econ", title, imp, CENSUS_URL, **kw))
                 break
     return out
 

@@ -80,3 +80,16 @@ class Values(unittest.TestCase):
         r = {"status": "REQUEST_SUCCEEDED", "Results": {"series": [{"seriesID": "LNS14000000", "data": [
             {"year": "2026", "period": "M11", "value": "4.0"}, {"year": "2026", "period": "M13", "value": "4.1"}]}]}}
         self.assertEqual(EC.parse_bls(r), {"LNS14000000": {"2026-11": 4.0}})
+
+
+class Census(unittest.TestCase):
+    def test_period_from_listview_row(self):
+        html = ("<tr><td>November 2026</td><td>A202612111000</td><td>Advance Monthly Sales for Retail and Food Services</td>"
+                "<td>December 16, 2026</td><td>8:30 AM</td><td>November 2026</td><td>A202612160830</td></tr>")
+        old = EC.cb.get
+        EC.cb.get = lambda u, *a: html if u.endswith("listview.html") else None
+        try:
+            xs = EC.cb.census()
+        finally:
+            EC.cb.get = old
+        self.assertEqual([(x["date"], x["time"], x["title"], x.get("period")) for x in xs], [("2026-12-16", "22:30", "미국 소매판매", "2026년 11월")])
