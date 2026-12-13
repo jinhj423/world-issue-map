@@ -672,6 +672,9 @@ def calendar(out: Path) -> bool:
     return True
 
 
+MK_V = 2  # markets.json 형식(2: 실질금리 real). 올리면 6시간 기다리지 않고 한 번 다시 받는다
+
+
 def markets(out: Path) -> bool:
     """투자자판 공식 지표 한 줄(미 국채 금리·ECB 기준 환율). 6시간마다, 받지 못한 쪽은 지난 값을 둔다."""
     import markets as MK
@@ -682,7 +685,7 @@ def markets(out: Path) -> bool:
             old = json.loads(p.read_text("utf-8"))
             fresh = datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6)
             new_key = os.environ.get("ECOS_API_KEY") and "kr" not in old  # 키를 막 넣었으면 기다리지 않고 받는다
-            new_key = new_key or "curve" not in old.get("ust", {})  # 흐름 그래프·수익률 곡선이 없던 옛 형식이면 바로 다시 받는다
+            new_key = new_key or old.get("v", 0) < MK_V  # 흐름 그래프·곡선·실질금리가 없던 옛 형식이면 한 번 바로 다시 받는다
             if fresh and not new_key:
                 return False
         except Exception:  # noqa: BLE001
@@ -698,6 +701,7 @@ def markets(out: Path) -> bool:
             m[k] = old[k]
     if not m:
         return False
+    m["v"] = MK_V
     m["updated"] = datetime.now(KST).isoformat(timespec="seconds")
     p.write_text(json.dumps(m, ensure_ascii=False, separators=(",", ":")), "utf-8")
     print("markets.json:", {k: v.get("d") for k, v in m.items() if isinstance(v, dict)})
