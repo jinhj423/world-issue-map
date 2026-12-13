@@ -219,7 +219,8 @@
         cell(CFG.topT, top ? who(top, ` <small>${fmt(P.countries[top][CFG.n])}건</small>`) : `<span class="kv">없음</span>`),
         !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
           : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(P.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
-          : cell("시장 분야 기사, 어제 대비", `<span class="kv">늘어난 분야 없음 <small>가장 덜 준 ${esc(P.cats[mv[0]])} ${mv[1].toFixed(1)}배</small></span>`),
+          : mv[1] >= 0.95 ? cell("시장 분야 기사, 어제 대비", `<span class="kv">어제와 비슷 <small>가장 높은 ${esc(P.cats[mv[0]])} ${mv[1].toFixed(2)}배</small></span>`)
+      : cell("시장 분야 기사, 어제 대비", `<span class="kv">늘어난 분야 없음 <small>가장 덜 준 ${esc(P.cats[mv[0]])} ${mv[1].toFixed(1)}배</small></span>`),
         cell("위험 신호 나라", `<span class="kv">${P.rank.alert ? `${al}곳` : "계산 중"} <small>위험 사건 평소의 2배 넘음</small></span>`),
       ].join("");
       return;
@@ -687,7 +688,7 @@
     if (ED !== "invest") return;
     const mv = mktMove()[0], wk = nextBig().filter((x) => dUntil(x.date) <= 7);
     const a = !mv ? "" : mv[1] >= 1.05 ? `시장 분야 중 <b>${esc(P.cats[mv[0]])}</b> 기사가 어제보다 <b class="up">${mv[1].toFixed(1)}배</b>로 가장 크게 늘었고`
-      : "시장 분야 기사는 모두 어제보다 줄었고";
+      : mv[1] >= 0.95 ? "시장 분야 기사는 어제와 비슷하고" : "시장 분야 기사는 모두 어제보다 줄었고";
     const b = wk.length ? `7일 안에 <b>${wk.slice(0, 3).map((x) => esc(x.title)).join("·")}</b>${wk.length > 3 ? ` 등 ${wk.length}건` : ""}이 있습니다.` : "7일 안에 잡힌 중요 일정은 없습니다.";
     const iv = (B && B.inv && B.inv.items) || [];
     const c = iv.length ? `시장에 닿는 이슈는 <b>${esc(iv[0].t)}</b>${iv.length > 1 ? ` 등 ${iv.length}개` : ""}이고, ` : "";
@@ -697,12 +698,16 @@
   function fitInv() {
     if (ED !== "invest" || calAll) return;
     const g = $("#inv .ig");
+    renderPast();
     if (!g || innerWidth <= 1100) { for (const li of document.querySelectorAll("#cal-list li")) li.hidden = false; return; }
     const lis = [...document.querySelectorAll("#cal-list li")];
     for (const li of lis) li.hidden = false;
     const col = $("#iss").closest(".icol"), cc = $("#cal-list").closest(".icol");
     const target = Math.max(col.getBoundingClientRect().height, $("#alerts").closest(".icol").getBoundingClientRect().height);
     let hid = 0;
+    // 앞날 일정이 먼저: 넘치면 '지난 7일 발표'부터 접는다
+    const past = $("#cal-past");
+    if (past && !past.hidden && cc.getBoundingClientRect().height > target + 4) past.hidden = true;
     while (cc.getBoundingClientRect().height > target + 4 && lis.length - hid > 6) { lis[lis.length - 1 - hid].hidden = true; hid++; }
     const more = $("#cal-more");
     if (hid) { more.hidden = false; more.textContent = `일정 ${hid}건 더 보기`; }

@@ -132,6 +132,7 @@ function investKpi(p, cal) {
     cell(ED.invest.topT, top ? `<a class="kv" href="/c/${top.toLowerCase()}/">${flag(top, false)}${koName(p, top)} <small>${fmt(p.countries[top].i)}건</small></a>` : `<span class="kv">없음</span>`),
     !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
       : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(p.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
+      : mv[1] >= 0.95 ? cell("시장 분야 기사, 어제 대비", `<span class="kv">어제와 비슷 <small>가장 높은 ${esc(p.cats[mv[0]])} ${mv[1].toFixed(2)}배</small></span>`)
       : cell("시장 분야 기사, 어제 대비", `<span class="kv">늘어난 분야 없음 <small>가장 덜 준 ${esc(p.cats[mv[0]])} ${mv[1].toFixed(1)}배</small></span>`),
     cell("위험 신호 나라", `<span class="kv">${p.rank.alert ? `${p.rank.alert.length}곳` : "계산 중"} <small>위험 사건 평소의 2배 넘음</small></span>`),
   ].join("");

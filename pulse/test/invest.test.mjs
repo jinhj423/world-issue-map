@@ -39,3 +39,11 @@ test("세 칸 틀: 이슈·일정·위험 신호가 투자자판 전용(.inv) �
   assert.equal((home.match(/id="cal-list"/g) || []).length, 1);
   assert.equal((home.match(/id="alerts"/g) || []).length, 1);
 });
+
+test("시장 분야 기사 어제 대비: 늘었음 / 비슷함 / 모두 줄었음을 맞게 쓴다", () => {
+  const mk = (a, b) => ({ ...P, invest_cats: ["conflict"], global: { ...P.global, hs: { conflict: [...Array(24).fill(b), ...Array(24).fill(a)] } } });
+  assert.match(kpiStrip(mk(12, 10), "invest", cal), /어제보다 가장 늘어난 시장 분야.*1\.2배/);
+  assert.match(kpiStrip(mk(102, 100), "invest", cal), /어제와 비슷/);
+  assert.doesNotMatch(kpiStrip(mk(102, 100), "invest", cal), /덜 준/);
+  assert.match(kpiStrip(mk(7, 10), "invest", cal), /늘어난 분야 없음.*가장 덜 준/);
+});
