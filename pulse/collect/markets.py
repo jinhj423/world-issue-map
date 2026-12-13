@@ -13,6 +13,8 @@
   개인·업무 목적 이용·배포를 허락하고, 기준 금리 자료를 쓰면 'The Effective Federal Funds Rate is subject to the Terms of Use
   posted at newyorkfed.org.' 고지를 함께 싣도록 한다(화면 출처 줄, 방법과 출처 페이지). 연준 이름을 보증처럼 쓰지 않는다.
 - ECB 예금금리(Deposit facility rate): ECB Data Portal(FM.D.U2.EUR.4F.KR.DFR.LEV) — 기준 환율과 같은 ECB 통계 정책(출처 표기, 값 그대로).
+- 영국 기준금리(Bank Rate): 영란은행 데이터베이스 IUDBEDR. 영란은행 법적 고지: 데이터베이스 자료 재사용은 Open Government
+  Licence v3.0을 따른다 → 출처 페이지에 'Contains public sector information licensed under the Open Government Licence v3.0.'
 어느 한쪽이 실패하면 지난 값을 그대로 둔다. 6시간마다 한 번 받는다(collect.py).
 """
 from __future__ import annotations
@@ -27,6 +29,7 @@ UST_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-
 REAL_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value_month={}"
 FED_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/90.json"
 DFR_URL = "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=400&format=csvdata"
+BOE_URL = "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom={}&Dateto=now&SeriesCodes=IUDBEDR&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N"
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 CUR = ("USD", "JPY", "KRW")
 ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/200/{stat}/{cyc}/{a}/{b}/{item}"
@@ -128,6 +131,31 @@ def parse_dfr(txt: str) -> dict | None:
     return out
 
 
+def last_change(xs: list[tuple[str, float]]) -> dict | None:
+    """[(날짜, 값)] 시간 순 → 최근 값과 받은 기간 안 마지막 변경(chg %p, cd 날짜)."""
+    if not xs:
+        return None
+    out = {"d": xs[-1][0], "v": xs[-1][1], "chg": 0, "cd": None}
+    for (_, v0), (d1, v1) in reversed(list(zip(xs, xs[1:]))):
+        if v1 != v0:
+            out["chg"], out["cd"] = round(v1 - v0, 2), d1
+            break
+    return out
+
+
+def parse_boe(txt: str) -> dict | None:
+    """영란은행 CSV(DATE,IUDBEDR / '18 Dec 2026,3.5')."""
+    from datetime import datetime as _dt
+    xs = []
+    for line in txt.strip().splitlines()[1:]:
+        a = line.split(",")
+        try:
+            xs.append((_dt.strptime(a[0].strip(), "%d %b %Y").date().isoformat(), float(a[1])))
+        except (ValueError, IndexError):
+            continue
+    return last_change(sorted(xs))
+
+
 def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     out = []
     for d, body in re.findall(r"<Cube time=['\"](\d{4}-\d{2}-\d{2})['\"]>(.*?)</Cube>", xml, re.S):
@@ -182,6 +210,12 @@ def fetch(today) -> dict:
         dfr = parse_dfr(get(DFR_URL))
     except Exception as e:  # noqa: BLE001
         print(f"  ! ECB 예금금리: {e.__class__.__name__}: {e}")
+    boe = None
+    try:
+        frm = date.fromordinal(today.toordinal() - 400).strftime("%d/%b/%Y")
+        boe = parse_boe(get(BOE_URL.format(frm)))
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 영국 기준금리: {e.__class__.__name__}: {e}")
     try:
         fx = parse_ecb(get(ECB_URL))
     except Exception as e:  # noqa: BLE001
@@ -191,6 +225,8 @@ def fetch(today) -> dict:
         m["fed"] = fed
     if dfr:
         m["ecb"] = dfr
+    if boe:
+        m["boe"] = boe
     return m
 
 
