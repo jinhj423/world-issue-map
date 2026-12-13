@@ -573,14 +573,15 @@
     if (!el || !m || (!m.ust && !m.fx)) return;
     const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
     const out = [];
+    const g = (...xs) => xs.map((x) => `<span class="ig1">${x}</span>`).join("");
     if (m.ust) {
       const u = m.ust;
-      out.push(`<span class="ik">미 국채</span> 2년 <b>${u.y2.toFixed(2)}%</b>${mv(u.y2, u.p2, 2)} · 10년 <b>${u.y10.toFixed(2)}%</b>${mv(u.y10, u.p10, 2)} · 10년−2년 <b>${(u.y10 - u.y2).toFixed(2)}%p</b> <small class="id">${md(u.d)} · 미 재무부</small>`);
+      out.push(g(`<span class="ik">미 국채</span>2년 <b>${u.y2.toFixed(2)}%</b>${mv(u.y2, u.p2, 2)}`, `10년 <b>${u.y10.toFixed(2)}%</b>${mv(u.y10, u.p10, 2)}`, `10년−2년 <b>${(u.y10 - u.y2).toFixed(2)}%p</b>`, `<small class="id">${md(u.d)} · 미 재무부</small>`));
     }
     if (m.fx) {
       const f = m.fx, r = f.r, p = f.p || {};
       const n = (v, dp) => v.toLocaleString("ko-KR", { minimumFractionDigits: dp, maximumFractionDigits: dp });
-      out.push(`<span class="ik">1유로</span> <b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)} · <b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)} · <b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)} <small class="id">${md(f.d)} · 출처: ECB 통계</small>`);
+      out.push(g(`<span class="ik">1유로</span><b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)}`, `<b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)}`, `<b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)}`, `<small class="id">${md(f.d)} · 출처: ECB 통계</small>`));
     }
     el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("");
     el.hidden = false;
