@@ -159,3 +159,24 @@ class Real(unittest.TestCase):
     def test_build_without_real(self):
         self.assertNotIn("real", M.build(M.parse_treasury(UST), [], None, []))
         self.assertNotIn("real", M.build([], [], None, M.parse_real(REAL)))  # 명목 금리가 없으면 기대 인플레 계산 못 함
+
+
+EFFR = """{ "refRates": [ { "effectiveDate": "2026-12-10", "type": "EFFR" ,"percentRate": 4.14 ,"targetRateFrom": 4.00 ,"targetRateTo": 4.25 },
+{ "effectiveDate": "2026-12-09", "type": "EFFR" ,"percentRate": 3.89 ,"targetRateFrom": 3.75 ,"targetRateTo": 4.00 },
+{ "effectiveDate": "2026-12-08", "type": "EFFR" ,"percentRate": 3.88 ,"targetRateFrom": 3.75 ,"targetRateTo": 4.00 } ] }"""
+
+
+class Fed(unittest.TestCase):
+    """미 연준 기준금리 목표 범위·실효 연방기금금리(뉴욕 연준 Reference Rates API — 이용 약관 표기 조건)."""
+
+    def test_parse_fed_latest_and_last_change(self):
+        f = M.parse_fed(EFFR)
+        self.assertEqual(f, {"d": "2026-12-10", "lo": 4.0, "hi": 4.25, "effr": 4.14, "chg": 0.25, "cd": "2026-12-10"})
+
+    def test_parse_fed_no_change_in_window(self):
+        f = M.parse_fed(EFFR.replace('"targetRateFrom": 4.00 ,"targetRateTo": 4.25', '"targetRateFrom": 3.75 ,"targetRateTo": 4.00'))
+        self.assertEqual((f["lo"], f["hi"], f["chg"], f["cd"]), (3.75, 4.0, 0, None))
+
+    def test_parse_fed_bad(self):
+        self.assertIsNone(M.parse_fed('{"refRates": []}'))
+        self.assertIsNone(M.parse_fed("not json"))

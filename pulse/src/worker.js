@@ -509,13 +509,14 @@ function aboutPage(req, env) {
 <p>투자자판 맨 위의 이슈는 Claude(AI)가 위의 나라별 요약, 시장 관련 기사 통계, 위험 사건 통계, 앞으로 3주 경제 일정을 읽고 시장과 맞닿은 일 3~5개를 고른 것입니다. 이슈마다 보도된 사실, 닿는 시장 분야(정해 둔 목록에서만), 그 일이 번지거나 가라앉을 때 앞으로 나올 수 있는 보도의 종류, 이어지는 일정을 적습니다. 가격이 오르거나 내릴지, 사거나 팔지는 쓰지 않으며, 그런 표현이 들어간 답은 자동으로 버립니다. 판단은 읽는 분의 몫이고, 투자 권유가 아닙니다.</p>
 <h2>싣지 않는 것</h2>
 <p>기사 제목과 본문은 언론사 저작물이라 싣지 않습니다. 언론사 이름과 원문 주소만 남깁니다.</p>
-<h2>출처</h2>
+<h2 id="src">출처</h2>
 <ul class="plain">
 <li><span>보도량·분야·논조·사건 종류</span><a href="https://www.gdeltproject.org/">The GDELT Project</a></li>
 <li><span>세계에서 있었던 일</span><a href="https://en.wikipedia.org/wiki/Portal:Current_events">위키백과 Portal:Current events(CC BY-SA 4.0)</a></li>
 <li><span>경제 일정</span><span class="v">미국 연준·경제분석국·인구조사국·노동통계국, 유럽중앙은행, 영국 중앙은행, 일본은행, 한국은행, 산업통상자원부, NYSE, 미 에너지정보청(EIA) 공개 일정</span></li>
 <li><span>지표 이전·결과 수치</span><a href="https://www.bls.gov/developers/">미 노동통계국(BLS) 공개 API</a></li>
-<li><span>미 국채 2년·10년 금리</span><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates">미 재무부 Daily Treasury Par Yield Curve</a></li>
+<li><span>미 국채 금리·수익률 곡선·실질금리</span><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates">미 재무부 Daily Treasury Par Yield Curve·Real Yield Curve(기대 인플레는 명목 − 실질로 계산)</a></li>
+<li><span>미 기준금리 목표 범위·실효 연방기금금리</span><a href="https://www.newyorkfed.org/markets/reference-rates/effr">뉴욕 연준 Reference Rates. The Effective Federal Funds Rate is subject to the Terms of Use posted at newyorkfed.org.</a></li>
 <li><span>유로 기준 환율(달러·엔·원)</span><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">출처: ECB 통계(ECB 값 그대로, 교차 계산 없음)</a></li>
 <li><span>원/달러·한국 기준금리·소비자물가</span><a href="https://ecos.bok.or.kr/">한국은행 ECOS(공공데이터). 소비자물가는 통계청 작성, 전년 대비는 지수로 계산</a></li>
 <li><span>지도</span><span class="v">Natural Earth(퍼블릭 도메인), world-atlas</span></li>
