@@ -603,5 +603,13 @@ export default {
       console.log("수집 깨우기:", r.status, r.status === 204 ? "성공" : await r.text());
     }
     try { await pushTick(env, env.SITE_URL || SITE_FALLBACK); } catch (e) { console.log("알림 확인 실패:", String(e)); }
+    // 세컨드 브레인 앱 알림 깨우기 (wrangler.jsonc services 참고)
+    if (env.SECOND_BRAIN) {
+      try {
+        const r = await env.SECOND_BRAIN.fetch("https://second-brain/api/cron/daily", { method: "POST" });
+        const t = await r.text();
+        if (!t.includes("out-of-window") && !t.includes("already-sent")) console.log("세컨드 브레인 알림:", r.status, t);
+      } catch (e) { console.log("세컨드 브레인 알림 실패:", String(e)); }
+    }
   },
 };
