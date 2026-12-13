@@ -1,0 +1,16 @@
+name: 월드펄스 출처 점검(임시)
+on:
+  push:
+    branches: [claude/project-thread-txyvyv]
+    paths: [.github/workflows/pulse-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          U='https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value_month=202612'
+          curl -s -A "Mozilla/5.0" "$U" | head -c 2500; echo
+          echo "## count"; curl -s -A "Mozilla/5.0" "$U" | grep -o "<m:properties>" | wc -l
