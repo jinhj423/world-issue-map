@@ -132,3 +132,30 @@ class Curve(unittest.TestCase):
         bad = CURVE.replace('<d:BC_30YEAR m:type="Edm.Double">4.6</d:BC_30YEAR>', "", 1)
         self.assertEqual(len(M.parse_curve(bad)), 27)
         self.assertIsNone(M.curve_pair([]))
+
+
+REAL = """<feed><entry><content type="application/xml"><m:properties><d:NEW_DATE m:type="Edm.DateTime">2026-12-10T00:00:00</d:NEW_DATE>
+<d:TC_5YEAR m:type="Edm.Double">1.6</d:TC_5YEAR><d:TC_10YEAR m:type="Edm.Double">1.85</d:TC_10YEAR></m:properties></content></entry>
+<entry><content type="application/xml"><m:properties><d:NEW_DATE m:type="Edm.DateTime">2026-12-11T00:00:00</d:NEW_DATE>
+<d:TC_5YEAR m:type="Edm.Double">1.62</d:TC_5YEAR><d:TC_10YEAR m:type="Edm.Double">1.8</d:TC_10YEAR></m:properties></content></entry>
+<entry><content type="application/xml"><m:properties><d:NEW_DATE m:type="Edm.DateTime">2026-12-09T00:00:00</d:NEW_DATE>
+<d:TC_5YEAR m:type="Edm.Double">1.6</d:TC_5YEAR></m:properties></content></entry></feed>"""
+
+
+class Real(unittest.TestCase):
+    """미 국채 실질금리 10년(재무부 Real Yield Curve)과 기대 인플레이션(10년 국채 − 실질 10년, 같은 날 값으로 계산)."""
+
+    def test_parse_real(self):
+        self.assertEqual(M.parse_real(REAL), [("2026-12-10", 1.85), ("2026-12-11", 1.8)])
+
+    def test_build_real_and_breakeven_same_day_only(self):
+        ust = M.parse_treasury(UST) + [("2026-12-08", 3.9, 4.3)]
+        r = M.build(sorted(ust), [], None, M.parse_real(REAL))["real"]
+        self.assertEqual(r["d"], "2026-12-11")
+        self.assertEqual((r["v"], r["p"]), (1.8, 1.85))
+        self.assertEqual(r["be"], 2.41)  # 4.21 − 1.80
+        self.assertEqual(r["h"], [["2026-12-10", 1.85, 2.38], ["2026-12-11", 1.8, 2.41]])  # 12.08은 실질금리가 없어 뺀다
+
+    def test_build_without_real(self):
+        self.assertNotIn("real", M.build(M.parse_treasury(UST), [], None, []))
+        self.assertNotIn("real", M.build([], [], None, M.parse_real(REAL)))  # 명목 금리가 없으면 기대 인플레 계산 못 함

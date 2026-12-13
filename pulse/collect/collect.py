@@ -693,7 +693,7 @@ def markets(out: Path) -> bool:
     kr = {**old.get("kr", {}), **kr}  # 받지 못한 한국 지표는 지난 값
     if kr:
         m["kr"] = kr
-    for k in ("ust", "fx"):
+    for k in ("ust", "fx", "real"):
         if k not in m and k in old:
             m[k] = old[k]
     if not m:

@@ -1,6 +1,8 @@
 """투자자판 공식 지표 한 줄(markets.json) — 2026-12-13 사용자 결정.
 
 - 미 국채 2년·10년 금리: 미 재무부 Daily Treasury Par Yield Curve XML(미 연방 정부 자료, 퍼블릭 도메인). 미국 영업일 저녁에 그날 치가 나온다.
+- 미 실질금리 10년: 같은 재무부 Daily Treasury Par Real Yield Curve XML. 기대 인플레이션(손익분기 물가)은 같은 날
+  10년 명목 − 10년 실질로 계산한 값이라 화면에 '계산'으로 밝힌다(2026-12-13 회차 7).
 - 유로 기준 환율(달러·엔·원): ECB 기준 환율(euro foreign exchange reference rates). ECB 통계 이용 정책: 상업 이용 포함 무료,
   출처 표기('출처: ECB 통계')와 값을 바꾸지 않을 것이 조건 — 그래서 원/달러처럼 교차 계산한 값은 만들지 않고 ECB가 낸 값 그대로 싣는다.
 - 한국 지표(원/달러 매매기준율·한국은행 기준금리·소비자물가 전년 대비): 한국은행 ECOS Open API(비밀값 ECOS_API_KEY).
@@ -18,6 +20,7 @@ from datetime import date
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 UST_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month={}"
+REAL_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value_month={}"
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 CUR = ("USD", "JPY", "KRW")
 ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/200/{stat}/{cyc}/{a}/{b}/{item}"
@@ -62,6 +65,26 @@ def curve_pair(c: list) -> dict | None:
     return {"d": d, "v": v, "pd": pd, "pv": pv}
 
 
+def parse_real(xml: str) -> list[tuple[str, float]]:
+    """실질금리 10년(TC_10YEAR). 값이 없는 날은 뺀다."""
+    out = []
+    for p in re.findall(r"<m:properties>(.*?)</m:properties>", xml, re.S):
+        d = re.search(r"<d:NEW_DATE[^>]*>(\d{4}-\d{2}-\d{2})", p)
+        v = re.search(r"<d:TC_10YEAR[^>]*>([\d.]+)<", p)
+        if d and v:
+            out.append((d.group(1), float(v.group(1))))
+    return sorted(out)
+
+
+def real_block(ust: list, real: list) -> dict | None:
+    """실질 10년과 기대 인플레(명목 10년 − 실질 10년): 두 값이 모두 있는 날만, 최근 65일."""
+    nom = {d: y10 for d, _, y10 in ust}
+    h = [[d, r, round(nom[d] - r, 2)] for d, r in real if d in nom][-65:]
+    if len(h) < 2:
+        return None
+    return {"d": h[-1][0], "v": h[-1][1], "p": h[-2][1], "be": h[-1][2], "pbe": h[-2][2], "h": h}
+
+
 def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     out = []
     for d, body in re.findall(r"<Cube time=['\"](\d{4}-\d{2}-\d{2})['\"]>(.*?)</Cube>", xml, re.S):
@@ -71,8 +94,11 @@ def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     return sorted(out, reverse=True)
 
 
-def build(ust: list, fx: list, curve: list | None = None) -> dict:
+def build(ust: list, fx: list, curve: list | None = None, real: list | None = None) -> dict:
     m = {}
+    rb = real_block(ust, real or [])
+    if rb:
+        m["real"] = rb
     if len(ust) >= 2:
         (_, p2, p10), (d, y2, y10) = ust[-2], ust[-1]
         m["ust"] = {"d": d, "y2": y2, "y10": y10, "p2": p2, "p10": p10, "h": [list(x) for x in ust[-65:]]}
@@ -86,7 +112,7 @@ def build(ust: list, fx: list, curve: list | None = None) -> dict:
 
 def fetch(today) -> dict:
     """이번 달과 지난달 국채 금리(달 초에는 이번 달 치가 하루뿐이라), ECB 90일 환율."""
-    ust, fx, curve = [], [], []
+    ust, fx, curve, real = [], [], [], []
     try:
         yms, d = [], today
         for _ in range(4):  # 이번 달과 앞의 석 달(흐름 그래프 65영업일)
@@ -99,10 +125,15 @@ def fetch(today) -> dict:
     except Exception as e:  # noqa: BLE001
         print(f"  ! 국채 금리: {e.__class__.__name__}: {e}")
     try:
+        for ym in yms:
+            real += parse_real(get(REAL_URL.format(ym)))
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 실질금리: {e.__class__.__name__}: {e}")
+    try:
         fx = parse_ecb(get(ECB_URL))
     except Exception as e:  # noqa: BLE001
         print(f"  ! ECB 환율: {e.__class__.__name__}: {e}")
-    return build(sorted(set(ust)), fx, sorted({d: v for d, v in curve}.items()))
+    return build(sorted(set(ust)), fx, sorted({d: v for d, v in curve}.items()), sorted(set(real)))
 
 
 def parse_ecos(txt: str) -> list[tuple[str, float]]:
