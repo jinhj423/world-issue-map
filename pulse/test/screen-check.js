@@ -32,7 +32,7 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
     }
   }
   // 투자자판 맨 위 한 화면(2026-12-13): 가로 넘침 없음, PC에서는 세 칸이 첫 화면 안에서 시작, 스크립트 오류 없음
-  for (const [vw, vh] of [[390, 844], [360, 780], [1100, 900], [1440, 900]]) {
+  for (const [vw, vh] of [[390, 844], [360, 780], [800, 1000], [1100, 900], [1440, 900]]) {
     const pg = await b.newPage({ viewport: { width: vw, height: vh } });
     const errs = [];
     pg.on("pageerror", (e) => errs.push(e.message));
@@ -40,6 +40,8 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
     await pg.waitForTimeout(800);
     const r = await pg.evaluate(() => ({
       sw: document.documentElement.scrollWidth,
+      head: Math.max(...[...document.querySelectorAll(".bar > *")].map((e) => e.getBoundingClientRect().right)),
+      kclip: [...document.querySelectorAll("#kpis .kv")].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
       cols: [...document.querySelectorAll("#inv .icol")].map((c) => Math.round(c.getBoundingClientRect().top)),
       iss: document.querySelectorAll("#iss .iis").length + document.querySelectorAll("#iss .state").length,
       cal: document.querySelectorAll("#cal-list li").length,
@@ -47,6 +49,8 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
     }));
     const tag = `${vw}px /invest/`;
     ok(r.sw <= vw, `${tag} 가로 넘침 없음 (${r.sw})`);
+    ok(r.head <= vw, `${tag} 머리줄이 화면 안 (${Math.round(r.head)})`);
+    ok(r.kclip === 0, `${tag} 숫자 띠 글이 잘리지 않음 (잘린 칸 ${r.kclip})`);
     ok(r.iss > 0 && r.cal > 0, `${tag} 이슈·일정 칸이 채워짐 (이슈 ${r.iss}, 일정 ${r.cal})`);
     ok(r.mkt && r.mkt.src && !r.mkt.wide, `${tag} 금리·환율 줄: 보이고, ECB 출처 표기, 화면 밖으로 안 나감 ${JSON.stringify(r.mkt)}`);
     if (vw >= 1440) ok(r.cols.length === 3 && Math.max(...r.cols) < vh * 0.4 && new Set(r.cols).size === 1, `${tag} 세 칸이 나란히 첫 화면 위쪽에서 시작 ${JSON.stringify(r.cols)}`);

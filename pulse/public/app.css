@@ -837,3 +837,11 @@ a.topic::after { content: " ›"; }
   .iis:not(.open) .ix2 { display: none; }
   .iop { display: inline-block; margin-top: 6px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 }
+/* 태블릿 폭(761~1000px): 숫자 띠 2×2, 머리줄 '방법과 출처'는 바닥글로(넘침 막기), 넓은 화면에서도 숫자 칸 글이 잘리지 않게 줄바꿈 */
+.kv { flex-wrap: wrap; row-gap: 0; }
+@media (max-width: 1000px) {
+  .about { display: none; }
+  .kc { flex: 1 1 50%; }
+  .kc:nth-child(3) { border-left: 0; padding-left: 0; }
+  .kc:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
