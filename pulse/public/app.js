@@ -439,7 +439,7 @@
 
   // 투자자판 위험 신호(맨 위 셋째 칸): rank.alert 순서, 나라마다 가장 크게 늘어난 위험 사건 하나
   function renderAlert() {
-    if (ED !== "invest") return;
+    if (ED !== "invest" || !P) return;
     const ol = $("#alerts");
     const xs = P.rank.alert || [];
     if (!P.rank.alert) { ol.innerHTML = `<li class="state">위험 신호를 계산하는 중입니다. 다음 자료 갱신(15분 안)부터 보입니다.</li>`; return; }
@@ -447,9 +447,11 @@
       ol.innerHTML = `<li class="state">${P.ev_days >= 3 ? "평소보다 크게 늘어난 위험 사건 보도가 없습니다." : "평소 수준을 계산할 사건 자료가 아직 모자랍니다."}</li>`;
       return;
     }
+    // 이 나라가 '시장에 닿는 이슈'에 들어 있으면 그 이슈로 가는 짧은 고리(세 칸을 서로 잇는다)
+    const iv = (B && B.inv && B.inv.items) || [], inIss = (iso) => iv.findIndex((it) => (it.c || []).includes(iso));
     ol.innerHTML = xs.slice(0, 7).map((iso) => {
-      const c = P.countries[iso], [g, n, r, b] = (c.ra || [])[0] || [];
-      return `<li data-iso="${iso}">${cname(iso)}<span class="iia">${g ? `${esc(evName(g))} ${fmt(n)}건 <i class="up">${evRatio(r, b)}</i>` : ""}</span></li>`;
+      const c = P.countries[iso], [g, n, r, b] = (c.ra || [])[0] || [], k = inIss(iso);
+      return `<li data-iso="${iso}">${cname(iso)}${k >= 0 ? `<a class="iil" href="#iss-${k}" title="${esc(iv[k].t)}">시장 이슈</a>` : ""}<span class="iia">${g ? `${esc(evName(g))} ${fmt(n)}건 <i class="up">${evRatio(r, b)}</i>` : ""}</span></li>`;
     }).join("");
   }
 
@@ -762,6 +764,7 @@
   // 시장에 닿는 이슈(AI, brief.json inv): 사실·닿는 분야·번지면/가라앉으면 나올 보도·관련 일정, 첫 나라의 최근 6일 기사 수
   function renderInv() {
     if (ED !== "invest") return;
+    renderAlert();
     const box = $("#iss"), xs = (B && B.inv && B.inv.items) || [];
     if (!B) return;
     $("#iss-at").textContent = B.at ? `${String(B.at).slice(11, 16)} 정리` : "";
