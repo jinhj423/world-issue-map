@@ -631,7 +631,13 @@
     const box = $("#iss"), xs = (B && B.inv && B.inv.items) || [];
     if (!B) return;
     $("#iss-at").textContent = B.at ? `${String(B.at).slice(11, 16)} 정리` : "";
-    if (!xs.length) { box.innerHTML = `<p class="state">AI 정리가 다음 갱신(2시간 안)부터 보입니다.</p>`; return; }
+    if (!xs.length) {
+      // 시장 이슈 정리가 아직 없으면(처음 배포 직후 등) 오늘의 AI 세계 요약을 대신 보여 칸을 비우지 않는다
+      const ws = ((B.world && B.world.items) || []).slice(0, 5);
+      box.innerHTML = `<p class="state">시장에 닿는 이슈 정리는 다음 갱신부터 보입니다. 그 전까지 오늘의 세계 요약입니다.</p>` +
+        ws.map((it) => `<article class="iis"><p class="iix">${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}</p></article>`).join("");
+      return;
+    }
     const byId = Object.fromEntries(((CAL && CAL.items) || []).map((x) => [x.id, x]));
     box.innerHTML = xs.map((it) => {
       const c0 = (it.c || []).find((i) => P.countries[i]), cc = c0 && P.countries[c0];

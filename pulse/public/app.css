@@ -820,3 +820,4 @@ a.topic::after { content: " ›"; }
 .imkt .ims { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .imkt .ig1 { white-space: nowrap; }
 .imkt .ik { margin-right: 6px; }
+.iix > .nf { margin-right: 6px; vertical-align: -2px; }
