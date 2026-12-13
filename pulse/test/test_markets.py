@@ -28,6 +28,7 @@ class Parse(unittest.TestCase):
 
     def test_build_with_previous_values(self):
         m = M.build(M.parse_treasury(UST), M.parse_ecb(ECB))
+        m["ust"].pop("h"), m["fx"].pop("h")
         self.assertEqual(m["ust"], {"d": "2026-12-11", "y2": 3.98, "y10": 4.21, "p2": 3.95, "p10": 4.23})
         self.assertEqual(m["fx"], {"d": "2026-12-11", "r": {"USD": 1.0523, "JPY": 162.31, "KRW": 1523.4},
                                    "p": {"USD": 1.0501, "JPY": 162.8, "KRW": 1519.0}})
@@ -67,6 +68,7 @@ class Ecos(unittest.TestCase):
         rate = [("202610", 2.5), ("202611", 2.5), ("202612", 2.25)]
         cpi = [(f"2025{m:02d}", 100 + m) for m in range(1, 13)] + [("202601", 103.0), ("202602", 104.0)]
         k = M.build_kr(fx, rate, cpi)
+        k["fx"].pop("h"), k["cpi"].pop("h")
         self.assertEqual(k["fx"], {"d": "2026-12-11", "v": 1338.5, "p": 1340.0})
         self.assertEqual(k["rate"], {"d": "2026-12", "v": 2.25, "p": 2.5})
         # 2026-02 104 / 2025-02 102 = +1.96%, 2026-01 103 / 2025-01 101 = +1.98%
@@ -75,7 +77,34 @@ class Ecos(unittest.TestCase):
     def test_build_kr_partial(self):
         self.assertEqual(M.build_kr([], [], []), {})
         k = M.build_kr([("20261211", 1338.5)], [], [("202602", 104.0)])
+        k["fx"].pop("h")
         self.assertEqual(k, {"fx": {"d": "2026-12-11", "v": 1338.5, "p": None}})
 
     def test_fetch_kr_without_key_does_nothing(self):
         self.assertEqual(M.fetch_kr("", M.date(2026, 12, 13)), {})
+
+
+class History(unittest.TestCase):
+    """지표 흐름 그래프용 최근 값(2026-12-13 회차 2): 국채 금리·ECB 환율 최근 65일, 원/달러 90일, 한국 물가 전년 대비 13개월."""
+
+    def test_ust_history(self):
+        ust = [(f"2026-10-{d:02d}", 3.5 + d / 100, 4.0 + d / 100) for d in range(1, 31)] + [("2026-12-11", 3.98, 4.21)]
+        h = M.build(ust, [])["ust"]["h"]
+        self.assertEqual(h[-1], ["2026-12-11", 3.98, 4.21])
+        self.assertEqual(len(h), 31)
+        long = [(f"2026-{m:02d}-{d:02d}", 3.0, 4.0) for m in range(1, 13) for d in range(1, 28)]
+        self.assertEqual(len(M.build(long, [])["ust"]["h"]), 65)
+
+    def test_fx_history_is_ecb_values_unchanged(self):
+        h = M.build([], M.parse_ecb(ECB))["fx"]["h"]
+        self.assertEqual(h, [["2026-12-10", 1.0501, 162.8, 1519.0], ["2026-12-11", 1.0523, 162.31, 1523.4]])
+
+    def test_kr_history(self):
+        fx = [(f"202609{d:02d}", 1300.0 + d) for d in range(1, 31)] + [(f"2026120{d}", 1330.0 + d) for d in range(1, 9)]
+        cpi = [(f"2024{m:02d}", 100.0) for m in range(1, 13)] + [(f"2025{m:02d}", 100.0 + m) for m in range(1, 13)] + [(f"2026{m:02d}", 103.0 + m) for m in range(1, 12)]
+        k = M.build_kr(fx, [], cpi)
+        self.assertEqual(k["fx"]["h"][-1], ["2026-12-08", 1338.0])
+        self.assertEqual(len(k["fx"]["h"]), 38)
+        self.assertEqual(len(k["cpi"]["h"]), 13)
+        self.assertEqual(k["cpi"]["h"][-1][0], "2026-11")
+        self.assertEqual(k["cpi"]["h"][-1][1], k["cpi"]["yoy"])

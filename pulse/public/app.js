@@ -597,8 +597,34 @@
       xs.push(`<small class="id">${src.length ? src[0] + " · " : ""}한국은행 ECOS${k.cpi ? " · 물가 통계청(전년 대비 계산)" : ""}</small>`);
       out.push(g(...xs));
     }
-    el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("");
+    el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("") + (mkHist(m) ? `<button type="button" class="imb" aria-expanded="false" aria-controls="imh">최근 흐름</button>` : "");
     el.hidden = false;
+    const hb = $("#imh");
+    if (hb) hb.innerHTML = mkHist(m);
+  }
+  // 지표 최근 흐름(작은 선 그래프): 출처가 낸 값 그대로 그린다. 오름 빨강·내림 파랑은 기간 첫 값 대비.
+  function spark(vals, w, h) {
+    const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1, n = vals.length;
+    const d = vals.map((v, i) => `${i ? "L" : "M"}${((i / (n - 1)) * w).toFixed(1)},${(h - 2 - ((v - lo) / r) * (h - 4)).toFixed(1)}`).join("");
+    return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+  }
+  function mkHist(m) {
+    const md = (d) => d.length > 7 ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : `${d.slice(2, 4)}.${+d.slice(5, 7)}`;
+    const k = m.kr || {}, rows = [];
+    const add = (name, h, dp, unit, src) => {
+      if (!h || h.length < 5) return;
+      const v = h.map((x) => x[1]), a = v[0], b = v[v.length - 1], d = b - a;
+      const ch = Math.abs(d) < 10 ** -dp / 2 ? `<small class="flat">변화 없음</small>` : `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(dp)}${unit === "%" ? "%p" : unit}</small>`;
+      rows.push(`<figure class="imf"><figcaption><span>${name}</span><b>${b.toFixed(dp)}${unit}</b>${ch}</figcaption>${spark(v, 160, 34)}<small class="imr">${md(h[0][0])}~${md(h[h.length - 1][0])} · 최저 ${Math.min(...v).toFixed(dp)} · 최고 ${Math.max(...v).toFixed(dp)} · ${src}</small></figure>`);
+    };
+    if (m.ust && m.ust.h) {
+      add("미 국채 10년", m.ust.h.map((x) => [x[0], x[2]]), 2, "%", "미 재무부");
+      add("10년−2년 금리차", m.ust.h.map((x) => [x[0], +(x[2] - x[1]).toFixed(2)]), 2, "%", "미 재무부 값으로 계산");
+    }
+    if (k.fx && k.fx.h) add("원/달러", k.fx.h, 1, "원", "한국은행 ECOS");
+    if (m.fx && m.fx.h) add("1유로당 달러", m.fx.h.map((x) => [x[0], x[1]]), 4, "", "출처: ECB 통계");
+    if (k.cpi && k.cpi.h) add("한국 물가(전년비)", k.cpi.h, 1, "%", "통계청(한국은행 ECOS, 계산)");
+    return rows.join("");
   }
   async function loadMkt() {
     if (ED !== "invest") return;
@@ -870,6 +896,15 @@
       let rt = 0;
       addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fitCols(); renderPins(); fitInv(); }, 150); });
       $("#cal-more").addEventListener("click", () => { calAll = !calAll; renderCal(); fitInv(); });
+      // 지표 최근 흐름 펼치기
+      $("#imkt").addEventListener("click", (e) => {
+        const b = e.target.closest(".imb");
+        if (!b) return;
+        const on = b.getAttribute("aria-expanded") !== "true";
+        b.setAttribute("aria-expanded", on);
+        $("#imh").hidden = !on;
+        fitInv();
+      });
       // 일정 설명(무엇을 재는지·누가 내는지) 펼치기
       $("#cal-list").addEventListener("click", (e) => {
         const b = e.target.closest(".iqb");
