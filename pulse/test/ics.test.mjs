@@ -65,3 +65,12 @@ test("금리 결정 일정 설명에 지금 금리(markets.json이 있을 때)",
   assert.match(u, /DESCRIPTION:지금 기준금리 4\.00%\\n/);
   assert.doesNotMatch(calIcs(c2, now, "o").replace(/\r\n /g, ""), /지금/);
 });
+
+test("지난 금리 결정은 설명에 결과(인상·인하·동결)", () => {
+  const c3 = { items: [{ id: "f", date: "2026-12-10", time: "04:00", country: "US", cat: "policy", title: "FOMC 금리 결정", imp: 3 },
+    { id: "e", date: "2026-12-11", time: "22:15", country: "EU", cat: "policy", title: "유럽중앙은행 금리 결정", imp: 3 }] };
+  const mk = { fed: { lo: 4, hi: 4.25, d: "2026-12-12", chg: 0.25, cd: "2026-12-11" }, ecb: { v: 2.5, d: "2026-12-12", chg: 0.25, cd: "2025-09-16" } };
+  const u = calIcs(c3, now, "o", {}, mk).replace(/\r\n /g, "");
+  assert.match(u, /DESCRIPTION:결과 인상 0\.25%p → 목표 범위 4\.00~4\.25%\\n/);
+  assert.doesNotMatch(u, /유럽중앙은행[\s\S]*DESCRIPTION:결과 동결/); // 결정 뒤 자료가 아직 하루뿐이면(창 8일 안) 결과를 쓰지 않는다
+});
