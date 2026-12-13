@@ -9,6 +9,9 @@
   한국은행 저작권보호방침: 공공데이터법으로 공표한 공공데이터는 자유롭게 이용, 출처(한국은행) 표기·가공했으면 가공했다고 밝힘.
   공공데이터포털 등록 이용허락범위 '제한 없음'(2026-12-13 확인). 소비자물가는 통계청 작성이라 '통계청(한국은행 ECOS)'로 적고,
   전년 대비 %는 지수로 계산한 값이라 화면에 '계산'으로 밝힌다. 키가 없으면 한국 지표는 건너뛴다.
+- 미 연준 기준금리 목표 범위·실효 연방기금금리(EFFR): 뉴욕 연준 Reference Rates API. 뉴욕 연준 이용 약관(2023-06-09판)은
+  개인·업무 목적 이용·배포를 허락하고, 기준 금리 자료를 쓰면 'The Effective Federal Funds Rate is subject to the Terms of Use
+  posted at newyorkfed.org.' 고지를 함께 싣도록 한다(화면 출처 줄, 방법과 출처 페이지). 연준 이름을 보증처럼 쓰지 않는다.
 어느 한쪽이 실패하면 지난 값을 그대로 둔다. 6시간마다 한 번 받는다(collect.py).
 """
 from __future__ import annotations
@@ -21,6 +24,7 @@ from datetime import date
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 UST_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month={}"
 REAL_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_real_yield_curve&field_tdr_date_value_month={}"
+FED_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/90.json"
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 CUR = ("USD", "JPY", "KRW")
 ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/200/{stat}/{cyc}/{a}/{b}/{item}"
@@ -85,6 +89,24 @@ def real_block(ust: list, real: list) -> dict | None:
     return {"d": h[-1][0], "v": h[-1][1], "p": h[-2][1], "be": h[-1][2], "pbe": h[-2][2], "h": h}
 
 
+def parse_fed(txt: str) -> dict | None:
+    """최근 날의 목표 범위·EFFR, 그리고 받은 기간(약 90영업일) 안의 마지막 범위 변경(chg %p, cd 날짜)."""
+    try:
+        rs = [r for r in json.loads(txt).get("refRates", []) if r.get("targetRateTo") is not None]
+    except (ValueError, AttributeError):
+        return None
+    rs.sort(key=lambda r: r["effectiveDate"], reverse=True)
+    if not rs:
+        return None
+    a = rs[0]
+    out = {"d": a["effectiveDate"], "lo": float(a["targetRateFrom"]), "hi": float(a["targetRateTo"]), "effr": float(a["percentRate"]), "chg": 0, "cd": None}
+    for new, old in zip(rs, rs[1:]):
+        if new["targetRateTo"] != old["targetRateTo"]:
+            out["chg"], out["cd"] = round(float(new["targetRateTo"]) - float(old["targetRateTo"]), 2), new["effectiveDate"]
+            break
+    return out
+
+
 def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     out = []
     for d, body in re.findall(r"<Cube time=['\"](\d{4}-\d{2}-\d{2})['\"]>(.*?)</Cube>", xml, re.S):
@@ -129,11 +151,19 @@ def fetch(today) -> dict:
             real += parse_real(get(REAL_URL.format(ym)))
     except Exception as e:  # noqa: BLE001
         print(f"  ! 실질금리: {e.__class__.__name__}: {e}")
+    fed = None
+    try:
+        fed = parse_fed(get(FED_URL))
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 뉴욕 연준 금리: {e.__class__.__name__}: {e}")
     try:
         fx = parse_ecb(get(ECB_URL))
     except Exception as e:  # noqa: BLE001
         print(f"  ! ECB 환율: {e.__class__.__name__}: {e}")
-    return build(sorted(set(ust)), fx, sorted({d: v for d, v in curve}.items()), sorted(set(real)))
+    m = build(sorted(set(ust)), fx, sorted({d: v for d, v in curve}.items()), sorted(set(real)))
+    if fed:
+        m["fed"] = fed
+    return m
 
 
 def parse_ecos(txt: str) -> list[tuple[str, float]]:

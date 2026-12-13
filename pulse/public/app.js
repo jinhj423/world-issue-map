@@ -591,6 +591,9 @@
     const g = (...xs) => xs.map((x) => { const m = /^<span class="ik">([^<]*)<\/span>/.exec(x); return (m ? `<span class="ik">${m[1]}</span>` : "") + `<span class="ig1">${m ? x.slice(m[0].length) : x}</span>`; }).join("");
     if (m.ust) {
       const u = m.ust;
+      const f = m.fed, fd = f && f.cd && dUntil(f.cd) > -45 ? `<small class="${f.chg > 0 ? "up" : "down"}">${f.chg > 0 ? "▲" : "▼"}${Math.abs(f.chg).toFixed(2)}</small><small class="id">${md(f.cd)} ${f.chg > 0 ? "인상" : "인하"}</small>` : "";
+      // 연준 기준금리: 뉴욕 연준 자료(이용 약관 고지 — 출처 줄 title과 방법과 출처 페이지)
+      if (f) out.push(g(`<span class="ik">미 기준금리</span><b>${f.lo.toFixed(2)}~${f.hi.toFixed(2)}%</b>${fd}`, `실효 <b>${f.effr.toFixed(2)}%</b>`, `<small class="id">${md(f.d)} · <a href="/about/#src" title="The Effective Federal Funds Rate is subject to the Terms of Use posted at newyorkfed.org.">뉴욕 연준(이용 약관)</a></small>`));
       out.push(g(`<span class="ik">미 국채</span>2년 <b>${u.y2.toFixed(2)}%</b>${mv(u.y2, u.p2, 2)}`, `10년 <b>${u.y10.toFixed(2)}%</b>${mv(u.y10, u.p10, 2)}`, `10년−2년 <b>${(u.y10 - u.y2).toFixed(2)}%p</b>`,
         ...(m.real && m.real.d === u.d ? [`실질 10년 <b>${m.real.v.toFixed(2)}%</b>${mv(m.real.v, m.real.p, 2)}`] : []), `<small class="id">${md(u.d)} · 미 재무부</small>`));
     }
