@@ -666,8 +666,9 @@
         <div class="ih"><h3>${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}</h3>${L ? `<span class="isp" title="${esc(name(c0))} 최근 6일 기사 수">${L.svg}<small>${ev ? `${esc(evName(ev[0]))} ${fmt(ev[1])}건(${evRatio(ev[2], ev[3])})` : `${esc(name(c0))} 기사, 6일`}</small></span>` : ""}</div>
         <p class="iix">${esc(it.s)}</p>
         <dl class="idl"><dt>닿는 분야</dt><dd>${it.f.map((f) => `<span class="itg">${esc(f)}</span>`).join("")}</dd>
-        <dt>번지면 나올 보도</dt><dd>${esc(it.up)}</dd><dt>가라앉으면 나올 보도</dt><dd>${esc(it.dn)}</dd>
-        ${cals.length ? `<dt>확인할 날</dt><dd>${cals.map((x) => `<a href="#cal-${esc(x.id)}">${dd(x.date)} ${esc(x.title)}</a>`).join(", ")}</dd>` : ""}</dl></article>`;
+        <dt class="ix2">번지면 나올 보도</dt><dd class="ix2">${esc(it.up)}</dd><dt class="ix2">가라앉으면 나올 보도</dt><dd class="ix2">${esc(it.dn)}</dd>
+        ${cals.length ? `<dt class="ix2">확인할 날</dt><dd class="ix2">${cals.map((x) => `<a href="#cal-${esc(x.id)}">${dd(x.date)} ${esc(x.title)}</a>`).join(", ")}</dd>` : ""}</dl>
+        <button type="button" class="iop" aria-expanded="false">번지면·가라앉으면 보기</button></article>`;
     }).join("");
   }
 
@@ -857,6 +858,13 @@
       let rt = 0;
       addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fitCols(); renderPins(); fitInv(); }, 150); });
       $("#cal-more").addEventListener("click", () => { calAll = !calAll; renderCal(); fitInv(); });
+      $("#iss").addEventListener("click", (e) => {
+        const b = e.target.closest(".iop");
+        if (!b) return;
+        const on = b.closest(".iis").classList.toggle("open");
+        b.setAttribute("aria-expanded", on);
+        b.textContent = on ? "접기" : "번지면·가라앉으면 보기";
+      });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCols(); renderPins(); });
       $("#news-days").addEventListener("click", (e) => { const b = e.target.closest("[data-day]"); if (b && b.dataset.day !== newsDay) { newsDay = b.dataset.day; newsAll = false; renderNews(); } });
       $("#news-more").addEventListener("click", () => { newsAll = !newsAll; renderNews(); });
