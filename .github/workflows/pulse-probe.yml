@@ -1,4 +1,4 @@
-name: 월드펄스 출처 점검(임시)
+name: 월드펄스 배포 점검(임시)
 on:
   push:
     branches: [claude/project-thread-txyvyv]
@@ -11,5 +11,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          curl -s -m 20 "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/upcoming_auctions?page%5Bsize%5D=50&sort=auction_date&filter=auction_date:gte:2026-12-12" | python3 -c "import json,sys;j=json.load(sys.stdin);print(j.get('meta',{}).get('count'));[print({k:r[k] for k in ('security_type','security_term','reopening','offering_amt','announcemt_date','auction_date','issue_date')}) for r in j['data']]"
-          echo "## 약관"; curl -s -m 20 https://fiscaldata.treasury.gov/about-us/ | grep -o -i -E "[^.>]{0,120}(public domain|copyright|free to use|open data)[^.<]{0,120}" | head -5
+          S=https://world-pulse.jinhj423-42b.workers.dev
+          echo "## sw"; curl -s "$S/sw.js" | grep -o 'VER = "[^"]*"'
+          echo "## html"; curl -s "$S/invest/" | grep -o 'id="cal-f"' | sort -u
+          echo "## app.js"; curl -s "$S/app.js" | grep -o "function untilText\|function renderCalF\|미 실질금리 10년\|기대 인플레 10년" | sort -u
+          echo "## ics 거르기"; for q in "" "?c=JP" "?hi=1" "?c=US&hi=1"; do printf "%-12s " "$q"; curl -s "$S/invest/calendar.ics$q" | tr -d '\r' | awk '/^X-WR-CALNAME/{n=$0} /BEGIN:VEVENT/{c++} END{print c" "n}'; done
+          echo "## markets"; curl -s "$S/data/markets.json" | python3 -c "import json,sys;m=json.load(sys.stdin);print(m.get('v'), m.get('real',{}).get('v'), m.get('real',{}).get('be'))"
+          echo "## privacy"; curl -s "$S/privacy/" | grep -o "wp-calf" | head -1
