@@ -215,7 +215,7 @@
     if (ED === "invest") {
       const nb = nextBig()[0], mv = mktMove()[0], al = (P.rank.alert || []).length;
       $("#kpis").innerHTML = [
-        cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title.replace(/^미국 /, "미국 "))} <small>${dLabel(nb.date)}</small></a>` : `<span class="kv">${CAL ? "3주 안에 없음" : "받는 중"}</span>`),
+        cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title.replace(/^미국 /, "미국 "))} <small>${untilText(nb) || dLabel(nb.date)}</small></a>` : `<span class="kv">${CAL ? "3주 안에 없음" : "받는 중"}</span>`),
         cell(CFG.topT, top ? who(top, ` <small>${fmt(P.countries[top][CFG.n])}건</small>`) : `<span class="kv">없음</span>`),
         !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
           : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(P.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
@@ -560,6 +560,14 @@
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const dUntil = (d) => Math.round((Date.parse(`${d}T00:00:00+09:00`) - Date.parse(`${kstToday()}T00:00:00+09:00`)) / 864e5);
   const dLabel = (d) => { const n = dUntil(d); return n === 0 ? "오늘" : n === 1 ? "내일" : n < 0 ? "지남" : `D-${n}`; };
+  // 남은 시간: 시각이 있는 일정이 24시간 안이면 'n시간 m분 뒤', 발표 뒤 3시간까지 결과가 없으면 '발표됨 · 결과 받는 중'
+  function untilText(x, now = Date.now()) {
+    if (!/^\d{2}:\d{2}$/.test(x.time || "")) return "";
+    const d = Date.parse(`${x.date}T${x.time}:00+09:00`) - now;
+    if (d > 0 && d < 864e5) { const m = Math.ceil(d / 60e3), h = Math.floor(m / 60); return h ? `${h}시간 ${m % 60}분 뒤` : `${m}분 뒤`; }
+    if (d <= 0 && d > -3 * 3600e3 && !x.actual && x.cat === "econ" && x.prev) return "발표됨 · 결과 받는 중";
+    return "";
+  }
   const CTRY = { US: "미국", KR: "한국", EU: "유로존", GB: "영국", JP: "일본", CN: "중국" };
   function calRows(days) {
     const today = kstToday(), end = new Date(Date.parse(`${today}T12:00:00+09:00`) + days * 864e5).toISOString().slice(0, 10);
@@ -602,7 +610,7 @@
       xs.push(`<small class="id">${src.length ? src[0] + " · " : ""}한국은행 ECOS${k.cpi ? " · 물가 통계청(전년 대비 계산)" : ""}</small>`);
       out.push(g(...xs));
     }
-    el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("") + (mkHist(m) ? `<button type="button" class="imb" aria-expanded="false" aria-controls="imh">최근 흐름</button>` : "");
+    el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("") + (mkHist(m) ? `<button type="button" class="imb" aria-expanded="${!!$("#imh") && !$("#imh").hidden}" aria-controls="imh">최근 흐름</button>` : ""); // 5분마다 다시 그려도 펼친 상태 유지
     el.hidden = false;
     const hb = $("#imh");
     if (hb) hb.innerHTML = mkHist(m);
@@ -679,7 +687,7 @@
       const num = x.actual ? resultHTML(x) : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
       const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
-      return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
+      return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}<b class="icu" data-u="${esc(x.id)}">${untilText(x) ? ` · ${untilText(x)}` : ""}</b></span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
     }).join("");
     renderPast();
     const n3 = calPick(calRows(21)).length;
@@ -996,7 +1004,12 @@
         } catch (err) { /* 다음 차례에 다시 받는다 */ }
         loadNews();
         loadBrief();
+        if (ED === "invest") { loadCal(); loadMkt(); } // 지표 발표 결과를 새로 고치지 않아도 보이게
       }, 5 * 60e3);
+      if (ED === "invest") setInterval(() => {
+        const byId = Object.fromEntries(((CAL && CAL.items) || []).map((x) => [x.id, x]));
+        for (const b of document.querySelectorAll(".icu[data-u]")) { const x = byId[b.dataset.u], t = x ? untilText(x) : ""; b.textContent = t ? ` · ${t}` : ""; }
+      }, 60e3);
     }
     renderAll(true);
     loadNews();
