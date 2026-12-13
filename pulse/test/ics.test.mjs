@@ -55,3 +55,13 @@ test("calFilter: 주소 값 읽기 — 모르는 나라 코드는 버린다", as
   assert.deepEqual(icsOpts(new URLSearchParams("c=kr,JP,XX&hi=1")), { c: ["KR", "JP"], hi: true });
   assert.deepEqual(icsOpts(new URLSearchParams("")), { c: [], hi: false });
 });
+
+test("금리 결정 일정 설명에 지금 금리(markets.json이 있을 때)", () => {
+  const c2 = { items: [{ id: "f", date: "2026-12-17", time: "04:00", country: "US", cat: "policy", title: "FOMC 금리 결정", imp: 3 },
+    { id: "g", date: "2026-12-18", time: "21:00", country: "GB", cat: "policy", title: "영국 중앙은행 금리 결정", imp: 3 }] };
+  const mk = { fed: { lo: 4, hi: 4.25 }, boe: { v: 4 } };
+  const u = calIcs(c2, now, "o", {}, mk).replace(/\r\n /g, "");
+  assert.match(u, /DESCRIPTION:지금 목표 범위 4\.00~4\.25%\\n/);
+  assert.match(u, /DESCRIPTION:지금 기준금리 4\.00%\\n/);
+  assert.doesNotMatch(calIcs(c2, now, "o").replace(/\r\n /g, ""), /지금/);
+});

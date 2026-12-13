@@ -688,7 +688,17 @@ export function icsOpts(q) {
   return { c, hi: q.get("hi") === "1" };
 }
 
-export function calIcs(cal, now, origin, opt = {}) {
+// 금리 결정 일정에 붙일 지금 금리(markets.json, 화면 nowRate와 같은 규칙)
+function icsRate(x, m) {
+  if (!m) return "";
+  if (/FOMC 금리 결정/.test(x.title) && m.fed) return `지금 목표 범위 ${m.fed.lo.toFixed(2)}~${m.fed.hi.toFixed(2)}%`;
+  if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) return `지금 예금금리 ${m.ecb.v.toFixed(2)}%`;
+  if (/영국 중앙은행 금리 결정/.test(x.title) && m.boe) return `지금 기준금리 ${m.boe.v.toFixed(2)}%`;
+  if (/한국은행.*기준금리/.test(x.title) && m.kr && m.kr.rate) return `지금 기준금리 ${m.kr.rate.v.toFixed(2)}%`;
+  return "";
+}
+
+export function calIcs(cal, now, origin, opt = {}, mkt = null) {
   const from = new Date(now + 9 * 3600e3 - 30 * 864e5).toISOString().slice(0, 10);
   const cs = opt.c || [], tag = [cs.map((k) => CAL_CTRY[k] || k).join("·"), opt.hi ? "★만" : ""].filter(Boolean).join(", ");
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//World Pulse//Invest Calendar//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
@@ -706,7 +716,7 @@ export function calIcs(cal, now, origin, opt = {}) {
       L.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d2}`, "TRANSP:TRANSPARENT");
     }
     L.push(`SUMMARY:${icsText(`${x.imp >= 3 ? "★ " : ""}${x.title}${x.period ? ` ${x.period}` : ""} (${CAL_CTRY[x.country] || x.country})`)}`);
-    const desc = [x.about, x.actual ? `결과 ${x.actual}` : "", x.prev ? `이전 ${x.prev}` : "", `월드펄스 투자자판 ${origin}/invest/`].filter(Boolean).join("\n");
+    const desc = [x.date >= new Date(now + 9 * 3600e3).toISOString().slice(0, 10) ? icsRate(x, mkt) : "", x.about, x.actual ? `결과 ${x.actual}` : "", x.prev ? `이전 ${x.prev}` : "", `월드펄스 투자자판 ${origin}/invest/`].filter(Boolean).join("\n");
     L.push(`DESCRIPTION:${icsText(desc)}`);
     if (/^https?:\/\//.test(x.src || "")) L.push(`URL:${x.src}`);
     L.push("END:VEVENT");
@@ -748,9 +758,9 @@ export default {
     const sm = path.match(/^\/s\/([^/]+)\/$/);
     if (sm) return storyPage(req, env, sm[1], url);
     if (path === "/invest/calendar.ics") {
-      const cal = await data("calendar.json");
+      const [cal, mkt] = await Promise.all([data("calendar.json"), data("markets.json").catch(() => null)]);
       if (!cal) return new Response("unavailable", { status: 503 });
-      return new Response(calIcs(cal, Date.now(), originOf(req, env), icsOpts(url.searchParams)), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "content-disposition": "inline; filename=worldpulse-calendar.ics" } });
+      return new Response(calIcs(cal, Date.now(), originOf(req, env), icsOpts(url.searchParams), mkt), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "content-disposition": "inline; filename=worldpulse-calendar.ics" } });
     }
     if (path === "/feed.xml") {
       const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
