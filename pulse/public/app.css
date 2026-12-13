@@ -891,3 +891,7 @@ a.topic::after { content: " ›"; }
   .kc:nth-child(n + 3) { border-top: 1px solid var(--line); }
 }
 .imkt .id a { color: inherit; }
+.imf.icb dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 4px 0 2px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.imf.icb dt { color: var(--muted); }
+.imf.icb dd { margin: 0; }
+.imf.icb dd small { margin-left: 4px; font-size: 11px; }

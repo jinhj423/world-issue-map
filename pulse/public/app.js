@@ -637,6 +637,13 @@
       const ch = Math.abs(d) < 10 ** -dp / 2 ? `<small class="flat">변화 없음</small>` : `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(dp)}${unit === "%" ? "%p" : unit}</small>`;
       rows.push(`<figure class="imf"><figcaption><span>${name}</span><b>${b.toFixed(dp)}${unit}</b>${ch}</figcaption>${spark(v, 160, 34)}<small class="imr">${md(h[0][0])}~${md(h[h.length - 1][0])} · 최저 ${Math.min(...v).toFixed(dp)} · 최고 ${Math.max(...v).toFixed(dp)} · ${src}</small></figure>`);
     };
+    // 주요 중앙은행 기준금리 한눈에: 지금 값과 받은 기간 안 마지막 변경(날짜) — 지표 줄·일정과 같은 자료
+    const cb = [["미국", m.fed, (r) => `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`], ["유로존", m.ecb, (r) => `${r.v.toFixed(2)}%`],
+      ["영국", m.boe, (r) => `${r.v.toFixed(2)}%`], ["한국", k.rate, (r) => `${r.v.toFixed(2)}%`]].filter((x) => x[1]);
+    if (cb.length >= 2) {
+      const chg = (r) => r.cd ? `<small class="${r.chg > 0 ? "up" : "down"}">${r.chg > 0 ? "▲" : "▼"}${Math.abs(r.chg).toFixed(2)} ${md(r.cd)}</small>` : r.p != null && r.p !== r.v ? mv(r.v, r.p, 2) : `<small class="flat">${r.cd === undefined ? "전월과 같음" : "변경 없음"}</small>`;
+      rows.push(`<figure class="imf icb"><figcaption><span>중앙은행 기준금리</span></figcaption><dl>${cb.map(([n, r, f]) => `<dt>${n}</dt><dd><b>${f(r)}</b>${chg(r)}</dd>`).join("")}</dl><small class="imr">미국 목표 범위(뉴욕 연준) · 유로존 예금금리(ECB 통계) · 영국 Bank Rate(영란은행, OGL) · 한국(한국은행 ECOS)</small></figure>`);
+    }
     const cv = m.ust && m.ust.curve;
     if (cv && cv.v && cv.pv) {
       // 수익률 곡선: 만기별 금리를 같은 축에 — 지금(실선)과 약 한 달 전(점선)
