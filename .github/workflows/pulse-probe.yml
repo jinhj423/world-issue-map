@@ -1,0 +1,20 @@
+name: 월드펄스 배포 점검(임시)
+on:
+  push:
+    branches: [claude/project-thread-txyvyv]
+    paths: [.github/workflows/pulse-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          S=https://world-pulse.jinhj423-42b.workers.dev
+          for p in /invest/ /invest/calendar.ics /sw.js /data/markets.json /data/calendar.json; do printf "%-24s " "$p"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}B\n" "$S$p"; done
+          echo "## sw"; curl -s "$S/sw.js" | grep -o 'VER = "[^"]*"'
+          echo "## html"; curl -s "$S/invest/" | grep -o 'id="imh"\|id="cal-ics"' | sort -u
+          echo "## app.js"; curl -s "$S/app.js" | grep -o "function sinceTag\|function resultHTML\|미 국채 곡선\|function mkHist" | sort -u
+          echo "## ics"; curl -s "$S/invest/calendar.ics" | grep -c "BEGIN:VEVENT"; curl -s "$S/invest/calendar.ics" | sed -n '1,22p'
+          echo "## about 개수"; curl -s "$S/data/calendar.json" | grep -o '"about"' | wc -l
