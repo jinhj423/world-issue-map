@@ -665,7 +665,7 @@
     ol.innerHTML = rows.map((x) => {
       const head = x.date !== last ? `<span class="icd"><b>${dd(x.date)}(${dow(x.date)})</b><i>${dLabel(x.date)}</i></span>` : `<span class="icd"></span>`;
       last = x.date;
-      const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
+      const num = x.actual ? resultHTML(x) : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
       const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
       return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
@@ -677,6 +677,12 @@
     more.setAttribute("aria-expanded", calAll);
   }
 
+  // 결과 수치: 항목마다 이전 → 결과와 높낮이 화살표(값이 커졌나 작아졌나만, 좋고 나쁨 판단 없음 — econcal.change)
+  function resultHTML(x) {
+    if (!x.chg || !x.chg.length) return `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>`;
+    return `<span class="icv"><b>결과</b> ${x.chg.map(([k, p, a, d]) => `${esc(k)} ${esc(p)}→<b>${esc(a)}</b>${d ? `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}</small>` : `<small class="flat">=</small>`}`).join(" · ")}</span>`;
+  }
+
   // 지난 7일 발표: 결과 수치가 있는 지표를 먼저, 최근 순 4건
   function renderPast() {
     const box = $("#cal-past");
@@ -685,7 +691,7 @@
     const xs = (CAL.items || []).filter((x) => x.date < today && x.cat !== "market" && !shown.has(x.id) && (x.actual || x.imp >= 2))
       .sort((a, b) => (!!b.actual - !!a.actual) || b.date.localeCompare(a.date)).slice(0, 4);
     box.hidden = !xs.length;
-    box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : ""}</span></li>`).join("");
+    box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? resultHTML(x) : ""}</span></li>`).join("");
   }
 
   // 시장에 닿는 이슈(AI, brief.json inv): 사실·닿는 분야·번지면/가라앉으면 나올 보도·관련 일정, 첫 나라의 최근 6일 기사 수

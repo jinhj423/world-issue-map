@@ -181,3 +181,26 @@ class About(unittest.TestCase):
         EC.add_about(xs)
         self.assertIn("about", xs[0])
         self.assertNotIn("about", xs[1])
+
+
+class Change(unittest.TestCase):
+    """결과가 나온 지표는 항목별로 이전 → 결과와 방향(값의 높낮이만, 좋고 나쁨 판단 없음)."""
+
+    def test_pct_pairs(self):
+        self.assertEqual(EC.change("전월비 -0.1%·전년비 3.7%", "전월비 0.2%·전년비 3.9%"),
+                         [["전월비", "0.2%", "-0.1%", -1], ["전년비", "3.9%", "3.7%", -1]])
+
+    def test_people_units(self):
+        self.assertEqual(EC.change("일자리 12만 명·실업률 4.0%", "일자리 -6천 명·실업률 4.0%"),
+                         [["일자리", "-6천 명", "12만 명", 1], ["실업률", "4.0%", "4.0%", 0]])
+
+    def test_missing_or_unmatched(self):
+        self.assertEqual(EC.change("", "전월비 0.2%"), [])
+        self.assertEqual(EC.change("전월비 0.2%", None), [])
+        self.assertEqual(EC.change("전년비 3.0%", "전월비 0.2%"), [])
+
+    def test_add_change(self):
+        xs = [{"actual": "전월비 0.4%", "prev": "전월비 0.2%"}, {"prev": "전월비 0.2%"}]
+        EC.add_change(xs)
+        self.assertEqual(xs[0]["chg"], [["전월비", "0.2%", "0.4%", 1]])
+        self.assertNotIn("chg", xs[1])

@@ -213,3 +213,29 @@ def add_about(items: list[dict]) -> None:
         a = about(x.get("title", ""))
         if a:
             x["about"] = a
+
+
+# 결과가 나온 지표: 항목(전월비·전년비·일자리·실업률)마다 이전 → 결과와 높낮이(+1·0·-1). 좋고 나쁨은 판단하지 않는다.
+_PART = re.compile(r"([가-힣A-Za-z]+)\s*(-?\d+(?:\.\d+)?)(만|천)?\s*(%|명)?")
+
+
+def _parts(s: str) -> dict:
+    out = {}
+    for seg in (s or "").split("·"):
+        m = _PART.search(seg.strip())
+        if m:
+            v = float(m.group(2)) * {"만": 10000, "천": 1000}.get(m.group(3) or "", 1)
+            out[m.group(1)] = (v, seg.strip()[len(m.group(1)):].strip())
+    return out
+
+
+def change(actual: str | None, prev: str | None) -> list:
+    a, p = _parts(actual or ""), _parts(prev or "")
+    return [[k, p[k][1], a[k][1], (a[k][0] > p[k][0]) - (a[k][0] < p[k][0])] for k in a if k in p]
+
+
+def add_change(items: list[dict]) -> None:
+    for x in items:
+        c = change(x.get("actual"), x.get("prev"))
+        if c:
+            x["chg"] = c
