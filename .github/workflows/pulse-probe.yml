@@ -1,0 +1,14 @@
+name: 월드펄스 출처 점검(임시)
+on:
+  push:
+    branches: [claude/project-thread-txyvyv]
+    paths: [.github/workflows/pulse-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          curl -s -m 20 "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=200&format=csvdata" | awk -F, 'NR==1{for(i=1;i<=NF;i++) h[$i]=i} NR>1{print $h["TIME_PERIOD"], $h["OBS_VALUE"]}' | uniq -f1 | tail -8
