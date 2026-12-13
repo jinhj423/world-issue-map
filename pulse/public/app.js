@@ -212,6 +212,18 @@
     const cats = P[CFG.cats].map((k) => [k, P.global.c[k] || 0]).sort((a, b) => b[1] - a[1]);
     const who = (iso, tail) => `<a class="kv" href="/c/${iso.toLowerCase()}/">${flag(iso)}${esc(name(iso))}${tail}</a>`;
     const cell = (l, v) => `<div class="kc"><span class="kl">${esc(l)}</span>${v}</div>`;
+    if (ED === "invest") {
+      const nb = nextBig()[0], mv = mktMove()[0], al = (P.rank.alert || []).length;
+      $("#kpis").innerHTML = [
+        cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title.replace(/^미국 /, "미국 "))} <small>${dLabel(nb.date)}</small></a>` : `<span class="kv">${CAL ? "3주 안에 없음" : "받는 중"}</span>`),
+        cell(CFG.topT, top ? who(top, ` <small>${fmt(P.countries[top][CFG.n])}건</small>`) : `<span class="kv">없음</span>`),
+        !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
+          : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(P.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
+          : cell("시장 분야 기사, 어제 대비", `<span class="kv">늘어난 분야 없음 <small>가장 덜 준 ${esc(P.cats[mv[0]])} ${mv[1].toFixed(1)}배</small></span>`),
+        cell("위험 신호 나라", `<span class="kv">${P.rank.alert ? `${al}곳` : "계산 중"} <small>위험 사건 평소의 2배 넘음</small></span>`),
+      ].join("");
+      return;
+    }
     $("#kpis").innerHTML = [
       cell("24시간 전 세계 기사", `<span class="kv">${fmt(P.global.n)}</span>`),
       cell(CFG.topT, top ? who(top, ` <small>${fmt(P.countries[top][CFG.n])}건</small>`) : `<span class="kv">없음</span>`),
@@ -424,7 +436,7 @@
       P.baseline_days < 3 ? "평소 논조를 계산할 자료가 아직 모자랍니다." : "평소보다 논조가 나빠진 나라가 없습니다.");
   }
 
-  // 투자 위험 신호(투자자판): rank.alert 순서, 나라마다 늘어난 위험 사건 묶음 3개까지 + AI 요약 한 줄
+  // 투자자판 위험 신호(맨 위 셋째 칸): rank.alert 순서, 나라마다 가장 크게 늘어난 위험 사건 하나
   function renderAlert() {
     if (ED !== "invest") return;
     const ol = $("#alerts");
@@ -434,10 +446,9 @@
       ol.innerHTML = `<li class="state">${P.ev_days >= 3 ? "평소보다 크게 늘어난 위험 사건 보도가 없습니다." : "평소 수준을 계산할 사건 자료가 아직 모자랍니다."}</li>`;
       return;
     }
-    ol.innerHTML = xs.slice(0, 12).map((iso) => {
-      const c = P.countries[iso], ai = B && (B.countries || {})[iso];
-      const chips = (c.ra || []).map(([g, n, r, b]) => `<span class="evc"><b>${esc(evName(g))}</b> ${fmt(n)}건 <i class="up">${evRatio(r, b)}</i></span>`).join("");
-      return `<li data-iso="${iso}"><div class="al-h">${cname(iso)}<span class="al-n">시장 기사 ${fmt(c.i)}건</span></div><div class="evs">${chips}</div>${ai ? `<p class="al-ai"><span class="ait">AI 요약</span>${esc(ai.s)}</p>` : ""}</li>`;
+    ol.innerHTML = xs.slice(0, 7).map((iso) => {
+      const c = P.countries[iso], [g, n, r, b] = (c.ra || [])[0] || [];
+      return `<li data-iso="${iso}">${cname(iso)}<span class="iia">${g ? `${esc(evName(g))} ${fmt(n)}건 <i class="up">${evRatio(r, b)}</i>` : ""}</span></li>`;
     }).join("");
   }
 
@@ -459,6 +470,8 @@
       return;
     }
     renderAlert();
+    renderInv();
+    fitInv();
     renderBrief();
     renderKorea();
     renderFavs();
@@ -535,20 +548,108 @@
     $("#news-src").innerHTML = day ? `출처 <a href="${esc(safeUrl(day.url))}">위키백과 Portal:Current events</a>(${dd(day.date)}, 세계 표준시 날짜, 위키백과 편집자들), <a href="${esc(safeUrl((N.source || {}).license_url || "https://creativecommons.org/licenses/by-sa/4.0/"))}">CC BY-SA 4.0</a>. ${day.items.some((it) => it.ko) ? "링크와 서식을 빼고 Claude(AI)로 한국어로 옮겼습니다. 기계 번역이라 어색할 수 있어 '원문' 단추로 영어를 볼 수 있습니다." : "링크와 서식을 빼고 영어 원문 그대로 옮겼습니다."} '배경 보기'는 그 사건을 다룬 위키백과 문서의 첫 문단입니다. 이 칸의 문장은 같은 라이선스를 따릅니다. 국기를 누르면 그 나라를 봅니다.` : "";
   }
 
-  // 경제 일정(투자자판)
-  async function renderCal() {
+  // 경제 일정(투자자판 맨 위 가운데 칸): 2주, 날짜마다 묶고 D-날, 이전·결과 수치. 휴장일은 흐리게.
+  let CAL = null, calAll = false;
+  const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const dUntil = (d) => Math.round((Date.parse(`${d}T00:00:00+09:00`) - Date.parse(`${kstToday()}T00:00:00+09:00`)) / 864e5);
+  const dLabel = (d) => { const n = dUntil(d); return n === 0 ? "오늘" : n === 1 ? "내일" : n < 0 ? "지남" : `D-${n}`; };
+  const CTRY = { US: "미국", KR: "한국", EU: "유로존", GB: "영국", JP: "일본", CN: "중국" };
+  function calRows(days) {
+    const today = kstToday(), end = new Date(Date.parse(`${today}T12:00:00+09:00`) + days * 864e5).toISOString().slice(0, 10);
+    const y = new Date(Date.parse(`${today}T12:00:00+09:00`) - 864e5).toISOString().slice(0, 10);
+    // 어제 나온 결과는 하루 더 남겨 둔다
+    return ((CAL && CAL.items) || []).filter((x) => (x.date >= today && x.date <= end) || (x.date === y && x.actual));
+  }
+  async function loadCal() {
     if (ED !== "invest") return;
-    const ol = $("#cal-list");
     try {
-      const cal = await getJSON("/data/calendar.json");
-      const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-      const end = new Date(Date.now() + (9 + 24 * 21) * 3600e3).toISOString().slice(0, 10);
-      const items = (cal.items || []).filter((x) => x.date >= today && x.date <= end).slice(0, 12);
-      ol.innerHTML = items.length ? items.map((x) => `<li><span class="d">${x.date.slice(5).replace("-", ".")}(${dow(x.date)})</span><span class="tm">${esc(x.time === "—" ? "미정" : x.time)}</span><span>${esc(x.title)}</span>${x.imp >= 3 ? `<span class="imp">중요</span>` : "<span></span>"}</li>`).join("")
-        : `<li class="state">앞으로 3주 안에 잡힌 공개 일정이 없습니다.</li>`;
+      CAL = await getJSON("/data/calendar.json");
     } catch (err) {
-      ol.innerHTML = `<li class="state err">경제 일정을 받지 못했습니다. 잠시 뒤 새로 고쳐 주세요.</li>`;
+      CAL = null;
+      $("#cal-list").innerHTML = `<li class="state err">경제 일정을 받지 못했습니다. 잠시 뒤 새로 고쳐 주세요.</li>`;
+      return;
     }
+    renderCal();
+    renderInv();
+    renderLead();
+    renderKpis();
+    fitInv();
+  }
+  function renderCal() {
+    if (ED !== "invest" || !CAL) return;
+    const ol = $("#cal-list"), rows = calRows(calAll ? 21 : 14), more = $("#cal-more");
+    if (!rows.length) { ol.innerHTML = `<li class="state">앞으로 2주 안에 잡힌 공개 일정이 없습니다.</li>`; more.hidden = true; return; }
+    let last = "";
+    ol.innerHTML = rows.map((x) => {
+      const head = x.date !== last ? `<span class="icd"><b>${dd(x.date)}(${dow(x.date)})</b><i>${dLabel(x.date)}</i></span>` : `<span class="icd"></span>`;
+      last = x.date;
+      const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
+      const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
+      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}</span></li>`;
+    }).join("");
+    const n3 = calRows(21).length;
+    more.hidden = n3 <= calRows(14).length;
+    more.textContent = calAll ? "2주만 보기" : `3주 일정 모두 보기 (${n3}건)`;
+    more.setAttribute("aria-expanded", calAll);
+  }
+
+  // 시장에 닿는 이슈(AI, brief.json inv): 사실·닿는 분야·번지면/가라앉으면 나올 보도·관련 일정, 첫 나라의 최근 6일 기사 수
+  function renderInv() {
+    if (ED !== "invest") return;
+    const box = $("#iss"), xs = (B && B.inv && B.inv.items) || [];
+    if (!B) return;
+    $("#iss-at").textContent = B.at ? `${String(B.at).slice(11, 16)} 정리` : "";
+    if (!xs.length) { box.innerHTML = `<p class="state">AI 정리가 다음 갱신(2시간 안)부터 보입니다.</p>`; return; }
+    const byId = Object.fromEntries(((CAL && CAL.items) || []).map((x) => [x.id, x]));
+    box.innerHTML = xs.map((it) => {
+      const c0 = (it.c || []).find((i) => P.countries[i]), cc = c0 && P.countries[c0];
+      const s6 = cc && cc.s ? cc.s.slice(0, -1) : null; // 마지막 날은 아직 다 차지 않았다
+      const L = s6 && line(s6, 96, 26, { cls: "isl" });
+      const ev = cc && (cc.ra || [])[0];
+      const cals = (it.cal || []).map((id) => byId[id]).filter(Boolean);
+      return `<article class="iis">
+        <div class="ih"><h3>${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}</h3>${L ? `<span class="isp" title="${esc(name(c0))} 최근 6일 기사 수">${L.svg}<small>${ev ? `${esc(evName(ev[0]))} ${fmt(ev[1])}건(${evRatio(ev[2], ev[3])})` : `${esc(name(c0))} 기사, 6일`}</small></span>` : ""}</div>
+        <p class="iix">${esc(it.s)}</p>
+        <dl class="idl"><dt>닿는 분야</dt><dd>${it.f.map((f) => `<span class="itg">${esc(f)}</span>`).join("")}</dd>
+        <dt>번지면 나올 보도</dt><dd>${esc(it.up)}</dd><dt>가라앉으면 나올 보도</dt><dd>${esc(it.dn)}</dd>
+        ${cals.length ? `<dt>확인할 날</dt><dd>${cals.map((x) => `<a href="#cal-${esc(x.id)}">${dd(x.date)} ${esc(x.title)}</a>`).join(", ")}</dd>` : ""}</dl></article>`;
+    }).join("");
+  }
+
+  // 맨 위 한 줄: 시장 분야 중 어제보다 가장 크게 늘어난 곳 + 7일 안의 중요 일정(규칙으로 쓰는 문장, AI 아님)
+  function mktMove() {
+    const hs = P.global.hs || {};
+    return P[CFG.cats].map((k) => {
+      const v = hs[k] || [];
+      if (v.length < 48) return null;
+      const a = v.slice(-24).reduce((x, y) => x + y, 0), b = v.slice(-48, -24).reduce((x, y) => x + y, 0);
+      return b > 0 ? [k, a / b, a] : null;
+    }).filter(Boolean).sort((x, y) => y[1] - x[1]);
+  }
+  function nextBig() {
+    return calRows(21).filter((x) => x.imp >= 3 && x.date >= kstToday());
+  }
+  function renderLead() {
+    if (ED !== "invest") return;
+    const mv = mktMove()[0], wk = nextBig().filter((x) => dUntil(x.date) <= 7);
+    const a = !mv ? "" : mv[1] >= 1.05 ? `시장 분야 중 <b>${esc(P.cats[mv[0]])}</b> 기사가 어제보다 <b class="up">${mv[1].toFixed(1)}배</b>로 가장 크게 늘었고`
+      : "시장 분야 기사는 모두 어제보다 줄었고";
+    const b = wk.length ? `7일 안에 <b>${wk.slice(0, 3).map((x) => esc(x.title)).join("·")}</b>${wk.length > 3 ? ` 등 ${wk.length}건` : ""}이 있습니다.` : "7일 안에 잡힌 중요 일정은 없습니다.";
+    $("#ilead").innerHTML = `${a ? `${a}, ` : ""}${b}`;
+  }
+  // 세 칸 바닥 맞추기: 이슈 칸 높이에 맞춰 일정은 그 안에 들어가는 만큼만 보인다(나머지는 '모두 보기')
+  function fitInv() {
+    if (ED !== "invest" || calAll) return;
+    const g = $("#inv .ig");
+    if (!g || innerWidth <= 1100) { for (const li of document.querySelectorAll("#cal-list li")) li.hidden = false; return; }
+    const lis = [...document.querySelectorAll("#cal-list li")];
+    for (const li of lis) li.hidden = false;
+    const col = $("#iss").closest(".icol"), cc = $("#cal-list").closest(".icol");
+    const target = Math.max(col.getBoundingClientRect().height, $("#alerts").closest(".icol").getBoundingClientRect().height);
+    let hid = 0;
+    while (cc.getBoundingClientRect().height > target + 4 && lis.length - hid > 6) { lis[lis.length - 1 - hid].hidden = true; hid++; }
+    const more = $("#cal-more");
+    if (hid) { more.hidden = false; more.textContent = `일정 ${hid}건 더 보기`; }
   }
 
   // 나라 찾기 — 공식 이름·옛 이름·흔한 줄임말도 찾는다
@@ -635,7 +736,8 @@
     paintMap();
     renderPins();
     renderFavs();
-    if (first) { renderKpis(); renderBrief(); renderKorea(); renderMoves(); renderAlert(); renderMultiples(); renderCal(); }
+    if (first) { renderKpis(); renderBrief(); renderKorea(); renderMoves(); renderAlert(); renderMultiples(); renderCal(); renderInv(); renderLead(); }
+    fitInv();
     fitCols();
   }
 
@@ -692,7 +794,8 @@
       });
       $("#more").addEventListener("click", () => { expanded = !expanded; renderRank(); fitCols(); });
       let rt = 0;
-      addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fitCols(); renderPins(); }, 150); });
+      addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fitCols(); renderPins(); fitInv(); }, 150); });
+      $("#cal-more").addEventListener("click", () => { calAll = !calAll; renderCal(); fitInv(); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCols(); renderPins(); });
       $("#news-days").addEventListener("click", (e) => { const b = e.target.closest("[data-day]"); if (b && b.dataset.day !== newsDay) { newsDay = b.dataset.day; newsAll = false; renderNews(); } });
       $("#news-more").addEventListener("click", () => { newsAll = !newsAll; renderNews(); });
@@ -714,6 +817,7 @@
     renderAll(true);
     loadNews();
     loadBrief();
+    loadCal();
     if (!paths) await drawMap();
   }
   start();

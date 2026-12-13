@@ -116,7 +116,29 @@ const evNm = (p, g) => (p.evk || {})[g] || g;
 const koName = (p, iso) => esc((p.meta[iso] || {}).ko || iso);
 
 // 요약 띠 네 칸 — app.js renderKpis와 같은 모양
-function kpiStrip(p, ed) {
+// 투자자판 맨 위 숫자 띠 — public/app.js renderKpis(투자자판)와 같은 모양
+function investKpi(p, cal) {
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const end = new Date(Date.now() + (9 + 24 * 21) * 3600e3).toISOString().slice(0, 10);
+  const nb = ((cal && cal.items) || []).find((x) => x.imp >= 3 && x.date >= today && x.date <= end);
+  const n = nb ? Math.round((Date.parse(`${nb.date}T00:00:00+09:00`) - Date.parse(`${today}T00:00:00+09:00`)) / 864e5) : 0;
+  const hs = p.global.hs || {};
+  const mv = p.invest_cats.map((k) => { const v = hs[k] || []; if (v.length < 48) return null; const a = v.slice(-24).reduce((x, y) => x + y, 0), b = v.slice(-48, -24).reduce((x, y) => x + y, 0); return b > 0 ? [k, a / b] : null; })
+    .filter(Boolean).sort((x, y) => y[1] - x[1])[0];
+  const top = (p.rank.invest || [])[0];
+  const cell = (l, v) => `<div class="kc"><span class="kl">${esc(l)}</span>${v}</div>`;
+  return [
+    cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title)} <small>${n === 0 ? "오늘" : n === 1 ? "내일" : `D-${n}`}</small></a>` : `<span class="kv">${cal ? "3주 안에 없음" : "받는 중"}</span>`),
+    cell(ED.invest.topT, top ? `<a class="kv" href="/c/${top.toLowerCase()}/">${flag(top, false)}${koName(p, top)} <small>${fmt(p.countries[top].i)}건</small></a>` : `<span class="kv">없음</span>`),
+    !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
+      : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(p.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
+      : cell("시장 분야 기사, 어제 대비", `<span class="kv">늘어난 분야 없음 <small>가장 덜 준 ${esc(p.cats[mv[0]])} ${mv[1].toFixed(1)}배</small></span>`),
+    cell("위험 신호 나라", `<span class="kv">${p.rank.alert ? `${p.rank.alert.length}곳` : "계산 중"} <small>위험 사건 평소의 2배 넘음</small></span>`),
+  ].join("");
+}
+
+export function kpiStrip(p, ed, cal) {
+  if (ed === "invest") return investKpi(p, cal);
   const e = ED[ed];
   const top = (p.rank[e.rank] || [])[0], sgs = surgeOf(p, ed);
   const cats = p[e.cats].map((k) => [k, p.global.c[k] || 0]).sort((a, b) => b[1] - a[1]);
@@ -164,7 +186,7 @@ function koreaBand(p, br, ed) {
 
 async function homePage(req, env, ed) {
   const res = await env.ASSETS.fetch(templateRequest(req));
-  const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
+  const [p, br, cal] = await Promise.all([data("pulse.json"), data("brief.json"), ed === "invest" ? data("calendar.json") : null]);
   const hasW = !!(p && br && br.world && (br.world.items || []).length);
   const hasK = !!(p && p.countries.KR);
   const day = p ? `${+p.asof.slice(5, 7)}월 ${+p.asof.slice(8, 10)}일, ` : "";
@@ -192,7 +214,7 @@ async function homePage(req, env, ed) {
     .on("#lead", { element(el) { el.setInnerContent(e.lead); } })
     .on(`.tabs a[data-ed="${ed}"]`, { element(el) { el.setAttribute("aria-current", "page"); } })
     .on("#asof", { element(el) { if (p) el.setInnerContent(`${clockKo(p.asof)} 기준`); } })
-    .on("#kpis", { element(el) { if (p) el.setInnerContent(kpiStrip(p, ed), { html: true }); } })
+    .on("#kpis", { element(el) { if (p) el.setInnerContent(kpiStrip(p, ed, cal), { html: true }); } })
     .on("#brief-body", { element(el) { if (hasW) el.setInnerContent(briefBody(p, br), { html: true }); } })
     .on("#brief-at", { element(el) { if (hasW && br.at) el.setInnerContent(`AI 정리 ${String(br.at).slice(11, 16)}`); } })
     .on("#surge", { element(el) { const r = p && surgeRows(p, ed); if (r) el.setInnerContent(r, { html: true }); } })
@@ -482,13 +504,16 @@ function aboutPage(req, env) {
 <h2>AI 요약</h2>
 <p>나라마다 붙는 "AI 요약"은 그 나라를 다룬 여러 언어의 기사 제목 표본(최근 24시간, 최대 25개)과 위키백과 주요 사건, 평소보다 늘어난 사건 종류를 Claude(AI)가 함께 읽고 새로 쓴 한 줄 요약과 이슈 2~3줄입니다. 첫 화면의 "AI 브리핑"은 이 나라별 요약과 위키백과 사건, 보도가 크게 늘어난 나라를 다시 읽고 오늘의 큰 흐름 5~6가지를 골라 분야를 붙인 것입니다. 첫 줄 아래 숫자(기사 수, 평소 대비)는 AI가 아니라 GDELT 기사 수로 센 값입니다. 둘 다 2시간마다 다시 씁니다.</p>
 <p>여러 제목에서 되풀이되는 사실만 뽑아 직접 쓴 문장이며, 기사 제목 문장은 화면에 옮기지 않습니다(한국어 제목과 15자 넘게 겹치는 문장은 자동으로 버립니다). 원인 추측·평가·전망은 쓰지 않지만, AI가 쓴 글이라 틀리거나 빠뜨린 내용이 있을 수 있습니다. 한국·북한·미국·중국·일본·러시아·우크라이나·대만·이스라엘·이란은 늘 요약합니다.</p>
+<h2>투자자판 '시장에 닿는 이슈'</h2>
+<p>투자자판 맨 위의 이슈는 Claude(AI)가 위의 나라별 요약, 시장 관련 기사 통계, 위험 사건 통계, 앞으로 3주 경제 일정을 읽고 시장과 맞닿은 일 3~5개를 고른 것입니다. 이슈마다 보도된 사실, 닿는 시장 분야(정해 둔 목록에서만), 그 일이 번지거나 가라앉을 때 앞으로 나올 수 있는 보도의 종류, 이어지는 일정을 적습니다. 가격이 오르거나 내릴지, 사거나 팔지는 쓰지 않으며, 그런 표현이 들어간 답은 자동으로 버립니다. 판단은 읽는 분의 몫이고, 투자 권유가 아닙니다.</p>
 <h2>싣지 않는 것</h2>
 <p>기사 제목과 본문은 언론사 저작물이라 싣지 않습니다. 언론사 이름과 원문 주소만 남깁니다.</p>
 <h2>출처</h2>
 <ul class="plain">
 <li><span>보도량·분야·논조·사건 종류</span><a href="https://www.gdeltproject.org/">The GDELT Project</a></li>
 <li><span>세계에서 있었던 일</span><a href="https://en.wikipedia.org/wiki/Portal:Current_events">위키백과 Portal:Current events(CC BY-SA 4.0)</a></li>
-<li><span>경제 일정</span><span class="v">미국 연준, 경제분석국, 인구조사국, 노동통계국, 한국은행 공개 일정</span></li>
+<li><span>경제 일정</span><span class="v">미국 연준·경제분석국·인구조사국·노동통계국, 유럽중앙은행, 영국 중앙은행, 일본은행, 한국은행, 산업통상자원부, NYSE 공개 일정</span></li>
+<li><span>지표 이전·결과 수치</span><a href="https://www.bls.gov/developers/">미 노동통계국(BLS) 공개 API</a></li>
 <li><span>지도</span><span class="v">Natural Earth(퍼블릭 도메인), world-atlas</span></li>
 <li><span>국기 그림</span><a href="https://github.com/lipis/flag-icons">flag-icons(MIT)</a></li>
 </ul>

@@ -31,6 +31,26 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
       await pg.close();
     }
   }
+  // 투자자판 맨 위 한 화면(2026-12-13): 가로 넘침 없음, PC에서는 세 칸이 첫 화면 안에서 시작, 스크립트 오류 없음
+  for (const [vw, vh] of [[390, 844], [360, 780], [1100, 900], [1440, 900]]) {
+    const pg = await b.newPage({ viewport: { width: vw, height: vh } });
+    const errs = [];
+    pg.on("pageerror", (e) => errs.push(e.message));
+    await pg.goto(BASE + "/invest/", { waitUntil: "networkidle" });
+    await pg.waitForTimeout(800);
+    const r = await pg.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      cols: [...document.querySelectorAll("#inv .icol")].map((c) => Math.round(c.getBoundingClientRect().top)),
+      iss: document.querySelectorAll("#iss .iis").length + document.querySelectorAll("#iss .state").length,
+      cal: document.querySelectorAll("#cal-list li").length,
+    }));
+    const tag = `${vw}px /invest/`;
+    ok(r.sw <= vw, `${tag} 가로 넘침 없음 (${r.sw})`);
+    ok(r.iss > 0 && r.cal > 0, `${tag} 이슈·일정 칸이 채워짐 (이슈 ${r.iss}, 일정 ${r.cal})`);
+    if (vw >= 1440) ok(r.cols.length === 3 && Math.max(...r.cols) < vh * 0.4 && new Set(r.cols).size === 1, `${tag} 세 칸이 나란히 첫 화면 위쪽에서 시작 ${JSON.stringify(r.cols)}`);
+    ok(errs.length === 0, `${tag} 스크립트 오류 없음 ${JSON.stringify(errs)}`);
+    await pg.close();
+  }
   // 모바일 앱 하단: html 바탕이 지정돼 있고, 화면 끝까지 그리며 아래 안전 영역을 비운다
   for (const path of ["/", "/c/us/", "/about/"]) {
     for (const scheme of ["light", "dark"]) {

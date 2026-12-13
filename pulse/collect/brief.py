@@ -56,19 +56,33 @@ PROMPT_I = """아래 JSON은 나라별 보도 요약(우리가 쓴 것), 오늘 
 이것만 바탕으로 '시장에 닿는 이슈' 3~5개를 골라 한국어로 정리해, JSON 객체 하나만 출력하세요. 설명이나 코드 블록 표시는 쓰지 마세요.
 형식: {"items": [{"t": "이슈 이름", "s": "무슨 일", "c": ["나라 코드"], "f": ["닿는 분야"], "up": "번지면 나올 보도", "dn": "가라앉으면 나올 보도", "cal": ["일정 id"]}]}
 - 고르는 기준: 에너지·해운·무역·금리·환율·재정처럼 시장과 맞닿은 분야에 걸린 일, 보도가 크게 늘어난 일. 스포츠·연예·사건사고는 고르지 않습니다.
-- t: 이슈 이름, 20자 안의 명사구. s: 지금까지 보도된 사실 한두 문장(110자 안).
+- t: 이슈 이름, 20자 안의 명사구. s: 지금까지 보도된 사실 한두 문장(110자 안), c의 나라 이름을 문장에 씁니다(정상 이름만 쓰지 말고 나라 이름도).
 - c: 위 자료에 나온 나라 코드만, 관련이 큰 순서로 1~3개.
 - f: 이 일이 닿는 시장 분야 1~3개, 다음 중에서만 고릅니다: """ + ", ".join(FIELDS) + """.
 - up: 이 일이 번질 때 앞으로 나올 수 있는 보도의 종류(예: '추가 피격, 통항 중단 발표'), 45자 안. dn: 가라앉을 때 나올 수 있는 보도의 종류, 45자 안.
   어느 쪽이 될지, 가격·지수가 오르거나 내릴지는 쓰지 않습니다. 관찰할 사건만 씁니다.
-- cal: 위 경제 일정 중 이 일과 직접 이어지는 것의 id(없으면 빈 목록).
+- cal: 위 경제 일정 중 이 일과 직접 이어지는 것의 id(예: 금리에 닿는 일 ↔ 그 나라 중앙은행 금리 결정). 억지로 잇지 말고 없으면 빈 목록.
+- s에는 보도된 사실만 쓰고, 기사 수·평소 대비 배수 같은 통계 숫자는 쓰지 않습니다. 시장과 거리가 먼 사고·사건은 고르지 않습니다.
 - 매수·매도·추천·목표가·수익·유불리, 가격 방향(오름·내림·상승·하락·반등), 전망·가능성 판단은 쓰지 않습니다.
 """ + RULES + "\n\n"
 ADVICE = re.compile(r"매수|매도|추천|목표가|수익|손절|유리|불리|사야|팔아|비중|저가|고점|저점|전망|예상됩니다|가능성이 (높|크)|오를 것|내릴 것")
 DIRECTION = re.compile(r"오르|오름|내리|내림|상승|하락|반등|급등|급락|폭등|폭락|강세|약세|압력|호재|악재|기대")
 
 
+STAT = re.compile(r"기사 수|기사가 \d|평소의 [\d.]+배|\d+\.\d+배")
+# 일정 ↔ 닿는 분야: 이 분야가 있을 때만 그 일정을 이어 준다(AI가 아무 일정이나 붙이는 것 막기)
+CAL_FIELDS = [(r"금리|FOMC|금통위|베이지북|의사록", {"금리·중앙은행", "환율", "국채·재정"}),
+              (r"물가|CPI|PCE|PPI|고용|소매판매", {"금리·중앙은행", "소비·내수", "환율"}),
+              (r"수출입|무역수지", {"무역·관세", "반도체·기술", "자동차"}),
+              (r"내구재|주택|GDP", {"소비·내수", "부동산", "금리·중앙은행"})]
+
+
+def cal_fits(title: str, fields: list[str]) -> bool:
+    return any(re.search(p, title) and set(fields) & ok for p, ok in CAL_FIELDS)
+
+
 def inv_items(got: dict, names: dict, cal: dict) -> list[dict]:
+    """cal: {일정 id: (이름, 나라)}."""
     """AI 답에서 규칙에 맞는 이슈만 남긴다(분야는 정해 둔 목록, 나라·일정은 준 것만, 권유·방향 표현이 있으면 통째로 버림)."""
     out = []
     for it in (got or {}).get("items") or []:
@@ -80,8 +94,11 @@ def inv_items(got: dict, names: dict, cal: dict) -> list[dict]:
             continue
         if any(ADVICE.search(x) for x in (t, s, up, dn)) or any(DIRECTION.search(x) for x in (t, up, dn)):
             continue
-        c = [x for x in (it.get("c") or []) if isinstance(x, str) and x in names][:3]
-        k = [x for x in (it.get("cal") or []) if isinstance(x, str) and x in cal][:2]
+        if STAT.search(s):
+            continue
+        c = [x for x in (it.get("c") or []) if isinstance(x, str) and x in names]
+        c = [x for x in c if names[x] in t + s][:3] or c[:1]  # 문장에 이름이 나오는 나라만(엉뚱한 국기 막기)
+        k = [x for x in (it.get("cal") or []) if isinstance(x, str) and x in cal and cal_fits(cal[x][0], f)][:2]
         out.append({"t": t, "s": s, "c": c, "f": f, "up": up, "dn": dn, "cal": k})
         if len(out) == 5:
             break
@@ -136,7 +153,7 @@ def invest_issues(out: Path, cs: dict, res: dict, world, w: dict) -> dict | None
     today = datetime.now(KST).date().isoformat()
     end = (datetime.now(KST) + timedelta(days=21)).date().isoformat()
     upcoming = [x for x in cal.get("items", []) if today <= x["date"] <= end and x.get("cat") != "market"][:30]
-    calmap = {x["id"]: x["title"] for x in upcoming}
+    calmap = {x["id"]: (x["title"], x.get("country")) for x in upcoming}
     pc = pulse.get("countries", {})
     names = {iso: v["ko"] for iso, v in cs.items()} | {iso: m.get("ko", iso) for iso, m in pulse.get("meta", {}).items()}
     mk = lambda iso: {"나라": names.get(iso, iso), "시장 기사": pc[iso].get("i"), "평소 대비": pc[iso].get("ir"),  # noqa: E731

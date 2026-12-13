@@ -7,12 +7,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
 import brief as BR  # noqa: E402
 
 NAMES = {"IR": "이란", "US": "미국", "CN": "중국"}
-CAL = {"c1": "유럽중앙은행 금리 결정", "c2": "미국 소비자물가(CPI)"}
+CAL = {"c1": ("유럽중앙은행 금리 결정", "EU"), "c2": ("미국 소비자물가(CPI)", "US")}
 
 
 def one(**kw):
     x = {"t": "호르무즈 해협 유조선 피격", "s": "이란이 해협에서 유조선이 기뢰에 부딪쳤다고 밝혔다는 보도가 이어졌습니다.", "c": ["IR"],
-         "f": ["원유·가스", "해운·물류"], "up": "추가 피격, 통항 중단 보도", "dn": "통항 정상화, 협의 보도", "cal": ["c1"]}
+         "f": ["원유·가스", "해운·물류", "금리·중앙은행"], "up": "추가 피격, 통항 중단 보도", "dn": "통항 정상화, 협의 보도", "cal": ["c1"]}
     x.update(kw)
     return x
 
@@ -23,8 +23,8 @@ class InvItems(unittest.TestCase):
         self.assertEqual(got, [one()])
 
     def test_drops_unknown_fields_countries_and_calendar(self):
-        got = BR.inv_items({"items": [one(f=["원유·가스", "비트코인"], c=["IR", "XX"], cal=["c1", "zz"])]}, NAMES, CAL)[0]
-        self.assertEqual((got["f"], got["c"], got["cal"]), (["원유·가스"], ["IR"], ["c1"]))
+        got = BR.inv_items({"items": [one(f=["원유·가스", "비트코인", "금리·중앙은행"], c=["IR", "XX"], cal=["c1", "zz"])]}, NAMES, CAL)[0]
+        self.assertEqual((got["f"], got["c"], got["cal"]), (["원유·가스", "금리·중앙은행"], ["IR"], ["c1"]))
 
     def test_drops_item_with_advice_or_direction_words(self):
         for bad in [{"s": "유가가 오를 가능성이 높아 정유주 매수가 유리합니다."}, {"up": "유가 상승 압력"}, {"dn": "주가 반등 기대"},
@@ -42,3 +42,21 @@ class InvItems(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InvRules(unittest.TestCase):
+    def test_country_kept_only_when_named(self):
+        got = BR.inv_items({"items": [one(c=["IR", "US"])]}, NAMES, CAL)[0]
+        self.assertEqual(got["c"], ["IR"])
+        got = BR.inv_items({"items": [one(c=["US", "CN"], s="양국 정상이 만난다는 보도가 이어졌습니다.")]}, NAMES, CAL)[0]
+        self.assertEqual(got["c"], ["US"], "이름이 하나도 안 나오면 첫 나라만")
+
+    def test_calendar_link_must_fit_fields(self):
+        cal = {"p": ("미국 PCE 물가(개인소득·지출)", "US"), "e": ("유럽중앙은행 금리 결정", "EU"), "t": ("한국 수출입동향", "KR")}
+        trade = one(t="미중 정상회담", s="미국과 중국 정상이 만난다는 보도가 이어졌습니다.", c=["US", "CN"], f=["무역·관세"], cal=["p", "t"])
+        self.assertEqual(BR.inv_items({"items": [trade]}, NAMES, cal)[0]["cal"], ["t"])
+        rate = one(f=["금리·중앙은행"], cal=["p", "e"])
+        self.assertEqual(BR.inv_items({"items": [rate]}, NAMES, cal)[0]["cal"], ["p", "e"])
+
+    def test_drops_stat_numbers_from_summary(self):
+        self.assertEqual(BR.inv_items({"items": [one(s="폭발 보도가 이어졌고 시장 기사 수는 평소의 5.89배입니다.")]}, NAMES, CAL), [])
