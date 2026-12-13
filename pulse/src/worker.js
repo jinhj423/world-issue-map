@@ -663,6 +663,46 @@ function canonRedirect(url) {
   return to ? Response.redirect(new URL(to + url.search, url).href, 301) : null;
 }
 
+// 경제 일정 캘린더 구독(.ics, RFC 5545): 중요도 2 이상 + 휴장, 30일 전부터 calendar.json에 있는 날까지.
+// 시각은 한국 시간 → UTC. 시각이 없는 일정은 하루 종일. 정의(about)·이전·결과 수치와 출처 주소를 설명에 넣는다.
+const CAL_CTRY = { US: "미국", KR: "한국", EU: "유로존", GB: "영국", JP: "일본", CN: "중국" };
+function icsText(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+function icsFold(line) {
+  const enc = new TextEncoder(), out = [];
+  let cur = "", n = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; n = 0; }
+    cur += ch; n += b;
+  }
+  out.push(cur);
+  return out.join("\r\n ");
+}
+const icsUtc = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+export function calIcs(cal, now, origin) {
+  const from = new Date(now + 9 * 3600e3 - 30 * 864e5).toISOString().slice(0, 10);
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//World Pulse//Invest Calendar//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:월드펄스 경제 일정", "X-WR-TIMEZONE:Asia/Seoul", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
+  for (const x of (cal && cal.items) || []) {
+    if (!x.date || x.date < from || (x.cat !== "market" && !(x.imp >= 2))) continue;
+    L.push("BEGIN:VEVENT", `UID:${x.id}@world-pulse`, `DTSTAMP:${icsUtc(now)}`);
+    if (/^\d{2}:\d{2}$/.test(x.time || "")) {
+      const t = Date.parse(`${x.date}T${x.time}:00+09:00`);
+      L.push(`DTSTART:${icsUtc(t)}`, `DTEND:${icsUtc(t + 30 * 60e3)}`);
+    } else {
+      const d = x.date.replace(/-/g, ""), d2 = new Date(Date.parse(`${x.date}T00:00:00Z`) + 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+      L.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d2}`, "TRANSP:TRANSPARENT");
+    }
+    L.push(`SUMMARY:${icsText(`${x.imp >= 3 ? "★ " : ""}${x.title}${x.period ? ` ${x.period}` : ""} (${CAL_CTRY[x.country] || x.country})`)}`);
+    const desc = [x.about, x.actual ? `결과 ${x.actual}` : "", x.prev ? `이전 ${x.prev}` : "", `월드펄스 투자자판 ${origin}/invest/`].filter(Boolean).join("\n");
+    L.push(`DESCRIPTION:${icsText(desc)}`);
+    if (/^https?:\/\//.test(x.src || "")) L.push(`URL:${x.src}`);
+    L.push("END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(icsFold).join("\r\n") + "\r\n";
+}
+
 export default {
   async fetch(req, env) {
     if (env.DATA_BASE) BASE = env.DATA_BASE;
@@ -695,6 +735,11 @@ export default {
     if (path === "/s/") return storyIndex(req, env);
     const sm = path.match(/^\/s\/([^/]+)\/$/);
     if (sm) return storyPage(req, env, sm[1], url);
+    if (path === "/invest/calendar.ics") {
+      const cal = await data("calendar.json");
+      if (!cal) return new Response("unavailable", { status: 503 });
+      return new Response(calIcs(cal, Date.now(), originOf(req, env)), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "content-disposition": "inline; filename=worldpulse-calendar.ics" } });
+    }
     if (path === "/feed.xml") {
       const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
       return new Response(feedXml(originOf(req, env), p ? allDays(dj, br, p) : {}), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });

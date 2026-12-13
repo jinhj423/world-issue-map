@@ -784,6 +784,12 @@ a.topic::after { content: " ›"; }
 .ict { display: grid; gap: 1px; min-width: 0; }
 .icn { line-height: 1.4; }
 .icn small { color: var(--muted); font-size: 12px; }
+.ict { position: relative; }
+.iqb { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--muted); font: 600 11px/16px var(--font); cursor: pointer; }
+.iqb:hover, .iqb[aria-expanded="true"] { color: var(--ink); border-color: var(--ink); }
+.ical li .icn { padding-right: 24px; }
+.icx { display: none; color: var(--muted); font-size: 12.5px; line-height: 1.5; margin-top: 2px; }
+.ical li.ox .icx { display: block; }
 .ical li.hi .icn { font-weight: 600; }
 .ical li.off .icn { color: var(--muted); }
 .idot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--ink); vertical-align: 2px; }

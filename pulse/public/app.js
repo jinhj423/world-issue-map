@@ -634,7 +634,7 @@
       const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
       const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
-      return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}${li}</span></li>`;
+      return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
     }).join("");
     renderPast();
     const n3 = calRows(21).length;
@@ -870,6 +870,17 @@
       let rt = 0;
       addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { fitCols(); renderPins(); fitInv(); }, 150); });
       $("#cal-more").addEventListener("click", () => { calAll = !calAll; renderCal(); fitInv(); });
+      // 일정 설명(무엇을 재는지·누가 내는지) 펼치기
+      $("#cal-list").addEventListener("click", (e) => {
+        const b = e.target.closest(".iqb");
+        if (!b) return;
+        const on = b.getAttribute("aria-expanded") !== "true";
+        b.setAttribute("aria-expanded", on);
+        b.closest("li").classList.toggle("ox", on);
+      });
+      // 애플 기기는 webcal:// 로 열어야 '구독'이 된다(다른 기기는 .ics 주소 그대로)
+      const ics = $("#cal-ics");
+      if (ics && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) ics.href = `webcal://${location.host}/invest/calendar.ics`;
       $("#iss").addEventListener("click", (e) => {
         const b = e.target.closest(".iop");
         if (!b) return;
