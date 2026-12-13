@@ -3,7 +3,7 @@ name: 월드펄스 출처 점검(임시)
 on:
   push:
     branches: [claude/project-thread-txyvyv]
-    paths: [.github/workflows/pulse-probe.yml, pulse/collect/probe.py, pulse/collect/econcal.py, pulse/collect/collect.py]
+    paths: [.github/workflows/pulse-probe.yml, pulse/collect/probe.py, pulse/collect/econcal.py, pulse/collect/collect.py, pulse/collect/brief.py]
 permissions:
   contents: read
 jobs:
@@ -12,4 +12,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 pulse/collect/probe.py
+      - name: 지난 자료 받기
+        run: |
+          mkdir -p pulse-out && git fetch -q --depth=1 origin pulse-data
+          for f in pulse.json calendar.json brief.json; do git show "origin/pulse-data:$f" > "pulse-out/$f"; done
+      - env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 pulse/collect/probe.py
