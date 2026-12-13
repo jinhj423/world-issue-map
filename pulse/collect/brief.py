@@ -83,6 +83,19 @@ def cal_fits(title: str, fields: list[str]) -> bool:
     return any(re.search(p, title) and set(fields) & ok for p, ok in CAL_FIELDS)
 
 
+EURO = {"AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES", "BG"}
+GLOBAL_CAL = re.compile(r"원유 재고|OPEC")  # 나라와 상관없이 그 분야면 잇는 일정
+
+
+def auto_cal(c: list[str], f: list[str], cal: dict) -> list[str]:
+    """AI가 일정을 잇지 않았을 때: 날짜순 일정 중 분야가 맞고, 같은 나라(유로존은 유럽중앙은행)이거나 원유 재고 같은 공통 일정인 첫 하나."""
+    cs = set(c) | ({"EU"} if set(c) & EURO else set())
+    for i, (title, country) in cal.items():
+        if cal_fits(title, f) and (country in cs or GLOBAL_CAL.search(title)):
+            return [i]
+    return []
+
+
 def inv_items(got: dict, names: dict, cal: dict) -> list[dict]:
     """cal: {일정 id: (이름, 나라)}."""
     """AI 답에서 규칙에 맞는 이슈만 남긴다(분야는 정해 둔 목록, 나라·일정은 준 것만, 권유·방향 표현이 있으면 통째로 버림)."""
@@ -100,7 +113,7 @@ def inv_items(got: dict, names: dict, cal: dict) -> list[dict]:
             continue
         c = [x for x in (it.get("c") or []) if isinstance(x, str) and x in names]
         c = [x for x in c if names[x] in t + s][:3] or c[:1]  # 문장에 이름이 나오는 나라만(엉뚱한 국기 막기)
-        k = [x for x in (it.get("cal") or []) if isinstance(x, str) and x in cal and cal_fits(cal[x][0], f)][:2]
+        k = [x for x in (it.get("cal") or []) if isinstance(x, str) and x in cal and cal_fits(cal[x][0], f)][:2] or auto_cal(c, f, cal)
         out.append({"t": t, "s": s, "c": c, "f": f, "up": up, "dn": dn, "cal": k})
         if len(out) == 5:
             break

@@ -40,6 +40,26 @@ class InvItems(unittest.TestCase):
         self.assertEqual(BR.inv_items({"items": [one(t="가" * 40)]}, NAMES, CAL), [])
 
 
+class AutoCal(unittest.TestCase):
+    """AI가 일정을 잇지 않으면 규칙으로 가장 가까운 맞는 일정 하나를 잇는다(금리·지표는 같은 나라·유로존만, 원유 재고는 원유 분야면)."""
+    CAL2 = {"e1": ("미국 주간 원유 재고(EIA)", "US"), "c1": ("유럽중앙은행 금리 결정", "EU"), "t1": ("미국 무역수지", "US")}
+    N2 = {"IR": "이란", "BE": "벨기에", "MX": "멕시코", "US": "미국"}
+
+    def test_oil_issue_gets_eia(self):
+        got = BR.inv_items({"items": [one(cal=[], f=["원유·가스", "해운·물류"])]}, self.N2, self.CAL2)[0]
+        self.assertEqual(got["cal"], ["e1"])
+
+    def test_eurozone_rates(self):
+        got = BR.inv_items({"items": [one(t="벨기에 예산 교착", s="벨기에 총리가 예산 협상 실패로 사임했다는 보도가 나왔습니다.", c=["BE"],
+                                          f=["국채·재정", "정치 불확실성"], cal=[])]}, self.N2, self.CAL2)[0]
+        self.assertEqual(got["cal"], ["c1"])
+
+    def test_no_link_for_other_country(self):
+        got = BR.inv_items({"items": [one(t="멕시코 자동차 관세", s="멕시코산 자동차 관세 면제가 불발됐다는 보도가 나왔습니다.", c=["MX"],
+                                          f=["무역·관세", "자동차"], cal=[])]}, self.N2, self.CAL2)[0]
+        self.assertEqual(got["cal"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
 
