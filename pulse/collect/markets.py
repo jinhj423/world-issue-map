@@ -20,7 +20,7 @@ UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chr
 UST_URL = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month={}"
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml"
 CUR = ("USD", "JPY", "KRW")
-ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100/{stat}/{cyc}/{a}/{b}/{item}"
+ECOS_URL = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/200/{stat}/{cyc}/{a}/{b}/{item}"
 ECOS = {"fx": ("731Y001", "D", "0000001"), "rate": ("722Y001", "M", "0101000"), "cpi": ("901Y009", "M", "0")}
 
 
@@ -53,9 +53,9 @@ def build(ust: list, fx: list) -> dict:
     m = {}
     if len(ust) >= 2:
         (_, p2, p10), (d, y2, y10) = ust[-2], ust[-1]
-        m["ust"] = {"d": d, "y2": y2, "y10": y10, "p2": p2, "p10": p10}
+        m["ust"] = {"d": d, "y2": y2, "y10": y10, "p2": p2, "p10": p10, "h": [list(x) for x in ust[-65:]]}
     if len(fx) >= 2:
-        m["fx"] = {"d": fx[0][0], "r": fx[0][1], "p": fx[1][1]}
+        m["fx"] = {"d": fx[0][0], "r": fx[0][1], "p": fx[1][1], "h": [[d, *(r[c] for c in CUR)] for d, r in reversed(fx[:65])]}
     return m
 
 
@@ -63,9 +63,11 @@ def fetch(today) -> dict:
     """이번 달과 지난달 국채 금리(달 초에는 이번 달 치가 하루뿐이라), ECB 90일 환율."""
     ust, fx = [], []
     try:
-        prev = (today.replace(day=1).toordinal() - 1)
-        pm = date.fromordinal(prev)
-        for ym in (f"{pm.year}{pm.month:02d}", f"{today.year}{today.month:02d}"):
+        yms, d = [], today
+        for _ in range(4):  # 이번 달과 앞의 석 달(흐름 그래프 65영업일)
+            yms.insert(0, f"{d.year}{d.month:02d}")
+            d = date.fromordinal(d.replace(day=1).toordinal() - 1)
+        for ym in yms:
             ust += parse_treasury(get(UST_URL.format(ym)))
     except Exception as e:  # noqa: BLE001
         print(f"  ! 국채 금리: {e.__class__.__name__}: {e}")
@@ -96,7 +98,8 @@ def build_kr(fx: list, rate: list, cpi: list) -> dict:
     k = {}
     if fx:
         t, v = fx[-1]
-        k["fx"] = {"d": f"{t[:4]}-{t[4:6]}-{t[6:]}", "v": v, "p": fx[-2][1] if len(fx) > 1 else None}
+        k["fx"] = {"d": f"{t[:4]}-{t[4:6]}-{t[6:]}", "v": v, "p": fx[-2][1] if len(fx) > 1 else None,
+                   "h": [[f"{a[:4]}-{a[4:6]}-{a[6:]}", b] for a, b in fx[-65:]]}
     if rate:
         t, v = rate[-1]
         k["rate"] = {"d": f"{t[:4]}-{t[4:]}", "v": v, "p": rate[-2][1] if len(rate) > 1 else None}
@@ -108,7 +111,8 @@ def build_kr(fx: list, rate: list, cpi: list) -> dict:
     ts = [t for t, _ in cpi if yoy(t) is not None]
     if ts:
         t = ts[-1]
-        k["cpi"] = {"d": f"{t[:4]}-{t[4:]}", "yoy": yoy(t), "p": yoy(ts[-2]) if len(ts) > 1 else None}
+        k["cpi"] = {"d": f"{t[:4]}-{t[4:]}", "yoy": yoy(t), "p": yoy(ts[-2]) if len(ts) > 1 else None,
+                    "h": [[f"{a[:4]}-{a[4:]}", yoy(a)] for a in ts[-13:]]}
     return k
 
 
@@ -125,7 +129,7 @@ def fetch_kr(key: str, today: date) -> dict:
                 y, m = y - 1, m + 12
             a, b = f"{y}{m:02d}", today.strftime("%Y%m")
         else:
-            a, b = date.fromordinal(today.toordinal() - 14).strftime("%Y%m%d"), today.strftime("%Y%m%d")
+            a, b = date.fromordinal(today.toordinal() - 100).strftime("%Y%m%d"), today.strftime("%Y%m%d")
         try:
             got[name] = parse_ecos(get(ECOS_URL.format(key=key, stat=stat, cyc=cyc, a=a, b=b, item=item)))
         except Exception as e:  # noqa: BLE001  키가 로그에 남지 않게 주소는 찍지 않는다
