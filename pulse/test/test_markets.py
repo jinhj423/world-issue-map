@@ -180,3 +180,23 @@ class Fed(unittest.TestCase):
     def test_parse_fed_bad(self):
         self.assertIsNone(M.parse_fed('{"refRates": []}'))
         self.assertIsNone(M.parse_fed("not json"))
+
+
+DFR = """KEY,FREQ,REF_AREA,TIME_PERIOD,OBS_VALUE,OBS_STATUS
+FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,2026-06-16,2.0,A
+FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,2026-06-17,2.25,A
+FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,2026-09-15,2.25,A
+FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,2026-09-16,2.5,A
+FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,2026-12-11,2.5,A
+"""
+
+
+class EcbRate(unittest.TestCase):
+    """ECB 예금금리(Deposit facility rate, ECB Data Portal — 'ECB 통계' 출처 표기, 값 그대로)."""
+
+    def test_parse_dfr(self):
+        self.assertEqual(M.parse_dfr(DFR), {"d": "2026-12-11", "v": 2.5, "chg": 0.25, "cd": "2026-09-16"})
+
+    def test_parse_dfr_bad(self):
+        self.assertIsNone(M.parse_dfr("KEY,FREQ\n"))
+        self.assertIsNone(M.parse_dfr(""))

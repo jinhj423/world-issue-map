@@ -552,7 +552,7 @@
   }
 
   // 경제 일정(투자자판 맨 위 가운데 칸): 2주, 날짜마다 묶고 D-날, 이전·결과 수치. 휴장일은 흐리게.
-  let CAL = null, calAll = false;
+  let CAL = null, calAll = false, MKT = null;
   // 일정 거르기(나라·★만): 이 기기에 기억, 구독(.ics) 주소에도 같은 조건을 붙인다
   let calF = { c: "", hi: false };
   try { calF = Object.assign(calF, JSON.parse(localStorage.getItem("wp-calf") || "{}")); } catch (e) {}
@@ -600,7 +600,8 @@
     if (m.fx) {
       const f = m.fx, r = f.r, p = f.p || {};
       const n = (v, dp) => v.toLocaleString("ko-KR", { minimumFractionDigits: dp, maximumFractionDigits: dp });
-      out.push(g(`<span class="ik">1유로</span><b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)}`, `<b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)}`, `<b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)}`, `<small class="id">${md(f.d)} · 출처: ECB 통계</small>`));
+      const e = m.ecb, ed = e && e.cd && dUntil(e.cd) > -45 ? `<small class="${e.chg > 0 ? "up" : "down"}">${e.chg > 0 ? "▲" : "▼"}${Math.abs(e.chg).toFixed(2)}</small>` : "";
+      out.push(g(...(e ? [`<span class="ik">ECB</span>예금금리 <b>${e.v.toFixed(2)}%</b>${ed}`] : []), `${e ? "" : `<span class="ik">1유로</span>`}${e ? "1유로 " : ""}<b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)}`, `<b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)}`, `<b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)}`, `<small class="id">${md(f.d)} · 출처: ECB 통계</small>`));
     }
     const k = m.kr || {};
     if (k.fx || k.rate || k.cpi) {
@@ -658,7 +659,7 @@
   }
   async function loadMkt() {
     if (ED !== "invest") return;
-    try { renderMkt(await getJSON("/data/markets.json")); } catch (e) { /* 지표 줄은 없어도 화면은 그대로 */ }
+    try { MKT = await getJSON("/data/markets.json"); renderMkt(MKT); if (CAL) renderCal(); } catch (e) { /* 지표 줄은 없어도 화면은 그대로 */ }
     fitInv();
   }
 
@@ -688,7 +689,7 @@
     ol.innerHTML = rows.map((x) => {
       const head = x.date !== last ? `<span class="icd"><b>${dd(x.date)}(${dow(x.date)})</b><i>${dLabel(x.date)}</i></span>` : `<span class="icd"></span>`;
       last = x.date;
-      const num = x.actual ? resultHTML(x) : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
+      const num = x.actual ? resultHTML(x) : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : nowRate(x);
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
       const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
       return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}<b class="icu" data-u="${esc(x.id)}">${untilText(x) ? ` · ${untilText(x)}` : ""}</b></span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
@@ -716,6 +717,16 @@
       ics.href = `${base}/invest/calendar.ics${q ? `?${q}` : ""}`;
       ics.textContent = q ? "이 조건으로 내 캘린더 앱에 구독(.ics)" : "내 캘린더 앱에 구독(.ics)";
     }
+  }
+
+  // 금리 결정 일정에 지금 금리(지표 줄과 같은 자료): 연준 목표 범위, ECB 예금금리, 한국은행 기준금리
+  function nowRate(x) {
+    const m = MKT || {};
+    let v = "";
+    if (/FOMC 금리 결정/.test(x.title) && m.fed) v = `${m.fed.lo.toFixed(2)}~${m.fed.hi.toFixed(2)}%`;
+    else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) v = `예금금리 ${m.ecb.v.toFixed(2)}%`;
+    else if (/한국은행.*기준금리/.test(x.title) && m.kr && m.kr.rate) v = `${m.kr.rate.v.toFixed(2)}%`;
+    return v ? `<span class="icv">지금 ${v}</span>` : "";
   }
 
   // 결과 수치: 항목마다 이전 → 결과와 높낮이 화살표(값이 커졌나 작아졌나만, 좋고 나쁨 판단 없음 — econcal.change)

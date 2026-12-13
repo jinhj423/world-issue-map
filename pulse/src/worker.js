@@ -517,6 +517,7 @@ function aboutPage(req, env) {
 <li><span>지표 이전·결과 수치</span><a href="https://www.bls.gov/developers/">미 노동통계국(BLS) 공개 API</a></li>
 <li><span>미 국채 금리·수익률 곡선·실질금리</span><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates">미 재무부 Daily Treasury Par Yield Curve·Real Yield Curve(기대 인플레는 명목 − 실질로 계산)</a></li>
 <li><span>미 기준금리 목표 범위·실효 연방기금금리</span><a href="https://www.newyorkfed.org/markets/reference-rates/effr">뉴욕 연준 Reference Rates. The Effective Federal Funds Rate is subject to the Terms of Use posted at newyorkfed.org.</a></li>
+<li><span>ECB 예금금리</span><a href="https://data.ecb.europa.eu/data/datasets/FM">출처: ECB 통계(ECB Data Portal, 값 그대로)</a></li>
 <li><span>유로 기준 환율(달러·엔·원)</span><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">출처: ECB 통계(ECB 값 그대로, 교차 계산 없음)</a></li>
 <li><span>원/달러·한국 기준금리·소비자물가</span><a href="https://ecos.bok.or.kr/">한국은행 ECOS(공공데이터). 소비자물가는 통계청 작성, 전년 대비는 지수로 계산</a></li>
 <li><span>지도</span><span class="v">Natural Earth(퍼블릭 도메인), world-atlas</span></li>
