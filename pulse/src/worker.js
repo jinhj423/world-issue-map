@@ -698,6 +698,20 @@ function icsRate(x, m) {
   return "";
 }
 
+// 지난 금리 결정 결과(화면 rateDone과 같은 규칙): 마지막 변경일이 결정 뒤 창(연준 2일·ECB 8일·영국 1일) 안이면 인상·인하, 자료가 창 뒤까지 있으면 동결
+function icsDone(x, m) {
+  if (!m) return "";
+  const gap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+  let r = null, win = 0, lab = "";
+  if (/FOMC 금리 결정/.test(x.title) && m.fed) { r = m.fed; win = 2; lab = `목표 범위 ${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`; }
+  else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) { r = m.ecb; win = 8; lab = `예금금리 ${r.v.toFixed(2)}%`; }
+  else if (/영국 중앙은행 금리 결정/.test(x.title) && m.boe) { r = m.boe; win = 1; lab = `기준금리 ${r.v.toFixed(2)}%`; }
+  if (!r || !r.d) return "";
+  if (r.cd && gap(r.cd, x.date) >= 0 && gap(r.cd, x.date) <= win) return `결과 ${r.chg > 0 ? "인상" : "인하"} ${Math.abs(r.chg).toFixed(2)}%p → ${lab}`;
+  if (gap(r.d, x.date) > win) return `결과 동결 ${lab}`;
+  return "";
+}
+
 export function calIcs(cal, now, origin, opt = {}, mkt = null) {
   const from = new Date(now + 9 * 3600e3 - 30 * 864e5).toISOString().slice(0, 10);
   const cs = opt.c || [], tag = [cs.map((k) => CAL_CTRY[k] || k).join("·"), opt.hi ? "★만" : ""].filter(Boolean).join(", ");
@@ -716,7 +730,7 @@ export function calIcs(cal, now, origin, opt = {}, mkt = null) {
       L.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d2}`, "TRANSP:TRANSPARENT");
     }
     L.push(`SUMMARY:${icsText(`${x.imp >= 3 ? "★ " : ""}${x.title}${x.period ? ` ${x.period}` : ""} (${CAL_CTRY[x.country] || x.country})`)}`);
-    const desc = [x.date >= new Date(now + 9 * 3600e3).toISOString().slice(0, 10) ? icsRate(x, mkt) : "", x.about, x.actual ? `결과 ${x.actual}` : "", x.prev ? `이전 ${x.prev}` : "", `월드펄스 투자자판 ${origin}/invest/`].filter(Boolean).join("\n");
+    const desc = [x.date >= new Date(now + 9 * 3600e3).toISOString().slice(0, 10) ? icsRate(x, mkt) : icsDone(x, mkt), x.about, x.actual ? `결과 ${x.actual}` : "", x.prev ? `이전 ${x.prev}` : "", `월드펄스 투자자판 ${origin}/invest/`].filter(Boolean).join("\n");
     L.push(`DESCRIPTION:${icsText(desc)}`);
     if (/^https?:\/\//.test(x.src || "")) L.push(`URL:${x.src}`);
     L.push("END:VEVENT");
