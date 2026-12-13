@@ -20,6 +20,7 @@ import html
 import io
 import json
 import math
+import os
 import re
 import statistics
 import sys
@@ -625,23 +626,78 @@ def build(st: State, out: Path):
     print("무슨 일(급증 나라):", [(i, [(e[0], e[1], e[2]) for e in cs[i].get("e", [])[:3]]) for i in rank["surge"][:8]])
 
 
+CAL_V = 2  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
+
+
 def calendar(out: Path) -> bool:
     p = out / "calendar.json"
+    old = {}
     if p.exists():
         try:
             old = json.loads(p.read_text("utf-8"))
-            age = datetime.now(KST) - datetime.fromisoformat(old["updated"])
-            if age < timedelta(hours=6):
+            built = datetime.fromisoformat(old["updated"])
+            import econcal as EC  # noqa: F811
+            due = EC.waiting(old.get("items", []), built, datetime.now(KST))  # 지표 발표 직후면 결과를 받으러 간다
+            if datetime.now(KST) - built < timedelta(hours=6) and old.get("v") == CAL_V and not due:
                 return False
         except Exception:  # noqa: BLE001
             pass
     import calendar_build as cb  # 세계 이슈 지도와 같은 공식 일정 수집기, 실적 일정은 뺀다
+    import econcal as EC  # 투자자판 보태기: 해외 중앙은행·미국 휴장·한국 수출입, BLS 이전·결과 수치
     cb.earnings = lambda *a, **k: []
+    more = json.loads((Path(__file__).resolve().parent / "econ_fixed.json").read_text("utf-8"))
+    base = cb.fixed_items
+    t0 = datetime.now(KST).date() - timedelta(days=2)
+    eia = EC.eia_weekly(t0, 47, [x["date"] for x in more.get("us_closed", [])])
+    cb.fixed_items = lambda fixed: base(fixed) + EC.extra_items(more) + eia
     cal = cb.build()
     cal["items"] = [x for x in cal["items"] if x.get("cat") != "earn"]
-    cal["note"] = "연준·BEA·Census·BLS·한국은행 공개 일정"
+    cal["items"] = EC.carry_past(old.get("items", []), cal["items"], datetime.now(KST).date())  # 최근 7일 발표 결과를 남긴다
+    try:
+        y = datetime.now(KST).year
+        EC.add_values(cal["items"], EC.fetch_bls((y - 1, y)))
+    except Exception as e:  # noqa: BLE001 — 수치를 못 받으면 지난 값을 그대로 둔다
+        print(f"  ! BLS 수치: {e.__class__.__name__}: {e}")
+        keep = {x.get("id"): x for x in old.get("items", [])}
+        for x in cal["items"]:
+            for k in ("prev", "actual"):
+                if k in keep.get(x["id"], {}):
+                    x[k] = keep[x["id"]][k]
+    cal["v"] = CAL_V
+    cal["note"] = "연준·BEA·Census·BLS·한국은행·유럽중앙은행·영국 중앙은행·일본은행·NYSE·산업통상자원부·EIA 공개 일정, 수치는 BLS"
     p.write_text(json.dumps(cal, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    print(f"calendar.json: {len(cal['items'])}건")
+    print(f"calendar.json: {len(cal['items'])}건, 수치 {sum('prev' in x or 'actual' in x for x in cal['items'])}건")
+    return True
+
+
+def markets(out: Path) -> bool:
+    """투자자판 공식 지표 한 줄(미 국채 금리·ECB 기준 환율). 6시간마다, 받지 못한 쪽은 지난 값을 둔다."""
+    import markets as MK
+    p = out / "markets.json"
+    old = {}
+    if p.exists():
+        try:
+            old = json.loads(p.read_text("utf-8"))
+            fresh = datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6)
+            new_key = os.environ.get("ECOS_API_KEY") and "kr" not in old  # 키를 막 넣었으면 기다리지 않고 받는다
+            if fresh and not new_key:
+                return False
+        except Exception:  # noqa: BLE001
+            pass
+    today = datetime.now(KST).date()
+    m = MK.fetch(today)
+    kr = MK.fetch_kr(os.environ.get("ECOS_API_KEY", "").strip(), today)
+    kr = {**old.get("kr", {}), **kr}  # 받지 못한 한국 지표는 지난 값
+    if kr:
+        m["kr"] = kr
+    for k in ("ust", "fx"):
+        if k not in m and k in old:
+            m[k] = old[k]
+    if not m:
+        return False
+    m["updated"] = datetime.now(KST).isoformat(timespec="seconds")
+    p.write_text(json.dumps(m, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    print("markets.json:", {k: v.get("d") for k, v in m.items() if isinstance(v, dict)})
     return True
 
 
@@ -733,6 +789,10 @@ def main():
         changed = calendar(out) or changed
     except Exception as e:  # noqa: BLE001
         print(f"  ! 경제 일정: {e.__class__.__name__}: {e}")
+    try:
+        changed = markets(out) or changed
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 금리·환율: {e.__class__.__name__}: {e}")
     try:
         changed = news(out) or changed
     except Exception as e:  # noqa: BLE001

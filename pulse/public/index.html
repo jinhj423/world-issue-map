@@ -59,6 +59,33 @@
     <div class="kc"><span class="kl">가장 많이 다룬 분야</span><span class="kv">받는 중</span></div>
   </section>
 
+  <section class="card full inv invtop" id="inv" aria-label="투자자 한 화면: 시장에 닿는 이슈, 경제 일정, 위험 신호">
+    <p class="ilead" id="ilead"></p>
+    <p class="imkt" id="imkt" hidden></p>
+    <div class="ig">
+      <section class="icol" aria-labelledby="h-iss">
+        <div class="ch"><h2 id="h-iss"><span class="ait">AI 정리</span>시장에 닿는 이슈</h2><span class="hint" id="iss-at"></span></div>
+        <div id="iss"><p class="state">받는 중</p></div>
+        <p class="note">AI가 보도 요약과 통계를 읽고 고른 이슈입니다. '번지면·가라앉으면'은 앞으로 나올 수 있는 보도의 종류일 뿐 예측이 아니며, 투자 권유가 아닙니다.</p>
+      </section>
+      <section class="icol" aria-labelledby="h-cal">
+        <div class="ch"><h2 id="h-cal">앞으로 2주 경제 일정</h2><span class="hint">한국 시간</span></div>
+        <ol class="ical" id="cal-list"><li class="state">받는 중</li></ol>
+        <div class="ipast" id="cal-past" hidden><h3>지난 7일 발표</h3><ol></ol></div>
+        <button type="button" class="more" id="cal-more" hidden>3주 일정 모두 보기</button>
+        <p class="note" id="cal-src">미국 연준·노동통계국·경제분석국·인구조사국, 유럽중앙은행, 영국·일본 중앙은행, 한국은행, 산업통상자원부, NYSE, 에너지정보청(EIA) 공개 일정입니다. 이전·결과 수치는 미 노동통계국 자료로 계산했습니다.</p>
+      </section>
+      <section class="icol" aria-labelledby="h-alert">
+        <div class="ch"><h2 id="h-alert">위험 신호</h2><span class="hint">평소 대비</span></div>
+        <ol class="ial" id="alerts"><li class="state">받는 중</li></ol>
+        <p class="note">무력 충돌·정치 불안·제재 사건 기사가 10건 넘고 평소의 2배를 넘은 나라(GDELT 기계 분류)입니다.</p>
+        <div class="ch sub"><h2 id="h-risk">논조가 평소보다 나빠진 나라</h2></div>
+        <ol class="mini" id="risk"><li class="state">받는 중</li></ol>
+        <p class="note">시장 관련 기사가 50건 넘는 나라 중 평소 논조보다 낮아진 곳입니다.</p>
+      </section>
+    </div>
+  </section>
+
   <section class="card favs full" id="favs" aria-label="내 관심 나라" hidden></section>
 
   <div class="dash full">
@@ -92,14 +119,6 @@
     </div>
   </div>
 
-  <section class="card full inv" id="alert" aria-labelledby="h-alert">
-    <div class="ch">
-      <div><h2 id="h-alert">투자 위험 신호</h2><p class="hint">무력 충돌·정치 불안·제재 관련 사건 보도가 평소보다 크게 늘어난 나라입니다.</p></div>
-    </div>
-    <ol class="alerts" id="alerts"><li class="state">받는 중</li></ol>
-    <p class="note">GDELT 사건 자료(기사 첫머리 문장의 기계 분류)에서 해당 사건 기사가 10건 넘고 평소의 2배를 넘은 나라만 고릅니다. 기계 분류라 틀릴 수 있으며, 보도량 신호일 뿐 투자 권유가 아닙니다. 나라를 누르면 그 나라 페이지로 갑니다.</p>
-  </section>
-
   <section class="card full" id="news" aria-labelledby="h-news">
     <div class="ch">
       <div><h2 id="h-news">세계에서 있었던 일</h2><p class="hint">위키백과 편집자들이 날마다 정리하는 주요 사건, 최근 7일입니다. <a href="/s/">이어지는 이슈 모아 보기</a></p></div>
@@ -115,17 +134,6 @@
     <div class="mults" id="multiples"><p class="hint">받는 중</p></div>
   </section>
 
-  <section class="card inv" aria-labelledby="h-cal">
-    <div class="ch"><h2 id="h-cal">다가오는 경제 일정</h2><span class="hint">한국 시간</span></div>
-    <ol class="cal" id="cal-list"><li class="state">받는 중</li></ol>
-    <p class="note">미국 연준·경제분석국·인구조사국·노동통계국과 한국은행이 공개한 일정입니다.</p>
-  </section>
-
-  <section class="card inv" aria-labelledby="h-risk">
-    <div class="ch"><h2 id="h-risk">논조가 평소보다 나빠진 나라</h2></div>
-    <ol class="mini" id="risk"><li class="state">받는 중</li></ol>
-    <p class="note">시장 관련 기사가 50건 넘는 나라 중 평소 논조보다 낮아진 곳입니다.</p>
-  </section>
 </main>
 
 <footer class="foot">
