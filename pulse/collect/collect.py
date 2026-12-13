@@ -626,7 +626,7 @@ def build(st: State, out: Path):
     print("무슨 일(급증 나라):", [(i, [(e[0], e[1], e[2]) for e in cs[i].get("e", [])[:3]]) for i in rank["surge"][:8]])
 
 
-CAL_V = 2  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
+CAL_V = 3  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
 
 
 def calendar(out: Path) -> bool:
@@ -663,6 +663,7 @@ def calendar(out: Path) -> bool:
             for k in ("prev", "actual"):
                 if k in keep.get(x["id"], {}):
                     x[k] = keep[x["id"]][k]
+    EC.add_about(cal["items"])
     cal["v"] = CAL_V
     cal["note"] = "연준·BEA·Census·BLS·한국은행·유럽중앙은행·영국 중앙은행·일본은행·NYSE·산업통상자원부·EIA 공개 일정, 수치는 BLS"
     p.write_text(json.dumps(cal, ensure_ascii=False, separators=(",", ":")), "utf-8")

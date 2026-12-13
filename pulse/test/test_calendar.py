@@ -155,3 +155,29 @@ class EiaWeekly(unittest.TestCase):
         from datetime import date
         xs = EC.eia_weekly(date(2027, 6, 7), 7, [])
         self.assertEqual([(x["date"], x["time"]) for x in xs], [("2027-06-09", "23:30")])
+
+
+class About(unittest.TestCase):
+    """일정마다 '무엇을 재는지·누가 내는지' 한 줄(규칙, 판단·전망 없음)."""
+
+    def test_known_titles_have_one_line(self):
+        for t in ["미국 소비자물가(CPI)", "미국 생산자물가(PPI)", "미국 고용보고서(비농업 고용)", "미국 PCE 물가(개인소득·지출)",
+                  "미국 소매판매", "FOMC 금리 결정", "FOMC 의사록 공개", "연준 베이지북", "유럽중앙은행 금리 결정", "영국 중앙은행 금리 결정",
+                  "일본은행 금리 결정", "한국은행 금통위 기준금리 결정", "한국 수출입동향", "미국 주간 원유 재고(EIA)", "미국 주택 착공",
+                  "미국 신규 주택 판매", "미국 내구재 주문", "미국 무역수지", "미국 GDP 속보치", "미국 증시 휴장(성탄절)"]:
+            a = EC.about(t)
+            self.assertTrue(a and 10 <= len(a) <= 90, (t, a))
+
+    def test_no_forecast_words(self):
+        for t in ["미국 소비자물가(CPI)", "FOMC 금리 결정", "미국 주간 원유 재고(EIA)"]:
+            for w in ["오를", "내릴", "상승", "하락", "매수", "매도", "호재", "악재"]:
+                self.assertNotIn(w, EC.about(t))
+
+    def test_unknown_is_empty(self):
+        self.assertEqual(EC.about("무슨 행사"), "")
+
+    def test_add_about(self):
+        xs = [{"title": "미국 소비자물가(CPI)"}, {"title": "무슨 행사"}]
+        EC.add_about(xs)
+        self.assertIn("about", xs[0])
+        self.assertNotIn("about", xs[1])

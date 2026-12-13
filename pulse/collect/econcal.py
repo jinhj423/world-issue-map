@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -173,3 +174,42 @@ def carry_past(old: list[dict], new: list[dict], today: date, days: int = 7) -> 
     lo, t = (today - timedelta(days=days)).isoformat(), today.isoformat()
     past = [x for x in old if lo <= x.get("date", "") < t and x.get("id") not in ids]
     return sorted(past + new, key=lambda x: (x.get("date", ""), x.get("time") if x.get("time") not in (None, "—") else "99"))
+
+
+# 일정마다 '무엇을 재는지·누가 내는지' 한 줄. 정의와 발표 기관만 쓰고 시장 방향·전망은 쓰지 않는다(투자 화면 원칙).
+ABOUT = [
+    (r"소비자물가\(CPI\)", "가계가 사는 상품·서비스 가격의 변화입니다. 미 노동통계국(BLS)이 내고, 식품·에너지를 뺀 근원 물가도 함께 나옵니다."),
+    (r"생산자물가\(PPI\)", "생산자가 받는 판매 가격의 변화입니다. 미 노동통계국(BLS)이 냅니다."),
+    (r"고용보고서", "농업을 뺀 일자리 증감과 실업률, 시간당 임금입니다. 미 노동통계국(BLS)이 냅니다."),
+    (r"PCE", "개인 소비 지출 물가와 소득·지출입니다. 미 경제분석국(BEA)이 내고, 연준이 물가 목표(2%)의 기준으로 씁니다."),
+    (r"GDP", "일정 기간 나라 안에서 만든 부가가치(경제 규모)의 변화입니다. 미 경제분석국(BEA)이 냅니다."),
+    (r"소매판매", "소매점·음식점 매출의 변화로 소비 흐름을 봅니다. 미 인구조사국(Census)이 냅니다."),
+    (r"내구재 주문", "3년 넘게 쓰는 제품(기계·항공기·자동차 등)의 새 주문입니다. 미 인구조사국(Census)이 냅니다."),
+    (r"주택 착공", "새로 짓기 시작한 주택과 건축 허가 수입니다. 미 인구조사국(Census)이 냅니다."),
+    (r"신규 주택 판매", "새로 지은 단독주택의 판매 건수와 가격입니다. 미 인구조사국(Census)이 냅니다."),
+    (r"무역수지", "상품·서비스 수출에서 수입을 뺀 값입니다. 미 인구조사국·경제분석국이 함께 냅니다."),
+    (r"FOMC 의사록", "지난 연방공개시장위원회(FOMC) 회의의 논의 내용을 3주 뒤 공개합니다."),
+    (r"FOMC", "미 연준이 기준금리(연방기금금리 목표 범위)를 정합니다. 결정문과 의장 기자회견이 함께 나옵니다."),
+    (r"베이지북", "연준 12개 지역 은행이 모은 지역별 경기 상황 보고서로, FOMC 회의 2주 전쯤 나옵니다."),
+    (r"유럽중앙은행", "유럽중앙은행(ECB)이 유로존 정책금리를 정합니다. 결정 뒤 총재 기자회견이 있습니다."),
+    (r"영국 중앙은행", "영란은행(BOE) 통화정책위원회가 영국 기준금리를 정합니다."),
+    (r"일본은행", "일본은행(BOJ) 정책위원회가 단기 정책금리를 정합니다. 회의 둘째 날 낮에 결과가 나옵니다."),
+    (r"금통위", "한국은행 금융통화위원회가 한국 기준금리를 정합니다. 결정 뒤 총재 기자간담회가 있습니다."),
+    (r"수출입동향", "한국의 한 달 수출·수입·무역수지입니다. 산업통상자원부가 다음 달 1일에 냅니다."),
+    (r"원유 재고", "미국 상업용 원유·휘발유 재고 변화입니다. 미 에너지정보청(EIA)이 매주 냅니다."),
+    (r"휴장", "미국 증시(NYSE·나스닥)가 열리지 않는 날입니다."),
+]
+
+
+def about(title: str) -> str:
+    for pat, s in ABOUT:
+        if re.search(pat, title):
+            return s
+    return ""
+
+
+def add_about(items: list[dict]) -> None:
+    for x in items:
+        a = about(x.get("title", ""))
+        if a:
+            x["about"] = a

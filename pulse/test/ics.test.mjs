@@ -1,0 +1,39 @@
+// 경제 일정 캘린더 구독(.ics): 휴대폰·PC 캘린더 앱에 투자자판 일정을 넣는다(2026-12-13 회차 2)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { calIcs } from "../src/worker.js";
+
+const now = Date.parse("2026-12-13T22:00+09:00");
+const cal = { items: [
+  { id: "a", date: "2026-12-15", time: "22:30", country: "US", cat: "econ", title: "미국 생산자물가(PPI)", imp: 2, period: "2026년 11월", prev: "전월비 0.3%", about: "생산자가 받는 판매 가격의 변화입니다." },
+  { id: "b", date: "2026-12-18", time: "—", country: "JP", cat: "policy", title: "일본은행 금리 결정", imp: 3, src: "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm" },
+  { id: "c", date: "2026-12-16", time: "22:30", country: "US", cat: "econ", title: "미국 주택 착공", imp: 1 },
+  { id: "d", date: "2026-12-25", country: "US", cat: "market", title: "미국 증시 휴장(성탄절)", imp: 2 },
+  { id: "old", date: "2026-11-01", time: "09:00", country: "KR", cat: "econ", title: "한국 수출입동향", imp: 2 },
+] };
+
+test("시각이 있는 일정은 UTC 시각, 없는 일정은 하루 종일", () => {
+  const s = calIcs(cal, now, "https://x.dev");
+  assert.match(s, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(s, /END:VCALENDAR\r\n$/);
+  assert.match(s, /UID:a@world-pulse\r\nDTSTAMP:20261213T130000Z\r\nDTSTART:20261215T133000Z\r\nDTEND:20261215T140000Z\r\n/);
+  assert.match(s, /UID:b@world-pulse\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:20261218\r\nDTEND;VALUE=DATE:20261219\r\n/);
+  assert.match(s, /SUMMARY:★ 일본은행 금리 결정 \(일본\)/);
+  assert.match(s, /SUMMARY:미국 생산자물가\(PPI\) 2026년 11월 \(미국\)/);
+});
+
+test("중요도 1 일정과 30일 넘게 지난 일정은 뺀다, 휴장은 넣는다", () => {
+  const s = calIcs(cal, now, "https://x.dev");
+  assert.doesNotMatch(s, /주택 착공/);
+  assert.doesNotMatch(s, /UID:old@/);
+  assert.match(s, /휴장\(성탄절\)/);
+});
+
+test("설명에 정의·이전 값·출처 주소, 쉼표·줄바꿈은 ics 규칙대로", () => {
+  const s = calIcs(cal, now, "https://x.dev"), u = s.replace(/\r\n /g, "");
+  assert.match(u, /DESCRIPTION:생산자가 받는 판매 가격의 변화입니다\.\\n이전 전월비 0\.3%\\n월드펄스 투자자판 https:\/\/x\.dev\/invest\//);
+  assert.match(u, /SUMMARY:미국 생산자물가\(PPI\) 2026년 11월 \(미국\)/);
+  assert.match(calIcs({ items: [{ id: "z", date: "2026-12-20", time: "—", country: "US", imp: 2, title: "a, b; c" }] }, now, "o"), /SUMMARY:a\\, b\\; c/);
+  assert.match(s, /URL:https:\/\/www\.boj\.or\.jp/);
+  for (const line of s.split("\r\n")) assert.ok(new TextEncoder().encode(line).length <= 75, line);
+});
