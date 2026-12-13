@@ -587,7 +587,8 @@
     if (!el || !m || (!m.ust && !m.fx && !m.kr)) return;
     const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
     const out = [];
-    const g = (...xs) => xs.map((x) => `<span class="ig1">${x}</span>`).join("");
+    // 묶음 이름(.ik)은 따로 꺼내 둔다 — 휴대폰에서는 이름 한 줄 + 값 두 칸 격자로 보인다(app.css 600px 이하)
+    const g = (...xs) => xs.map((x) => { const m = /^<span class="ik">([^<]*)<\/span>/.exec(x); return (m ? `<span class="ik">${m[1]}</span>` : "") + `<span class="ig1">${m ? x.slice(m[0].length) : x}</span>`; }).join("");
     if (m.ust) {
       const u = m.ust;
       out.push(g(`<span class="ik">미 국채</span>2년 <b>${u.y2.toFixed(2)}%</b>${mv(u.y2, u.p2, 2)}`, `10년 <b>${u.y10.toFixed(2)}%</b>${mv(u.y10, u.p10, 2)}`, `10년−2년 <b>${(u.y10 - u.y2).toFixed(2)}%p</b>`,
