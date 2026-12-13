@@ -672,7 +672,7 @@ def calendar(out: Path) -> bool:
     return True
 
 
-MK_V = 3  # markets.json 형식(2: 실질금리 real, 3: 연준 기준금리 fed). 올리면 6시간 기다리지 않고 한 번 다시 받는다
+MK_V = 4  # markets.json 형식(2: 실질금리 real, 3: 연준 기준금리 fed, 4: ECB 예금금리 ecb). 올리면 6시간 기다리지 않고 한 번 다시 받는다
 
 
 def markets(out: Path) -> bool:
@@ -696,7 +696,7 @@ def markets(out: Path) -> bool:
     kr = {**old.get("kr", {}), **kr}  # 받지 못한 한국 지표는 지난 값
     if kr:
         m["kr"] = kr
-    for k in ("ust", "fx", "real", "fed"):
+    for k in ("ust", "fx", "real", "fed", "ecb"):
         if k not in m and k in old:
             m[k] = old[k]
     if not m:
