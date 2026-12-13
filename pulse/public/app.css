@@ -895,3 +895,4 @@ a.topic::after { content: " ›"; }
 .imf.icb dt { color: var(--muted); }
 .imf.icb dd { margin: 0; }
 .imf.icb dd small { margin-left: 4px; font-size: 11px; }
+.imf.icb dd small.inx { margin-left: 8px; }

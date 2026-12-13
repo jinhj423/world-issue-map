@@ -474,6 +474,7 @@
     }
     renderAlert();
     renderCal();
+    if (MKT && $("#imh")) $("#imh").innerHTML = mkHist(MKT); // 다음 결정일은 일정이 온 뒤에 채운다
     renderInv();
     renderLead();
     fitInv();
@@ -638,11 +639,13 @@
       rows.push(`<figure class="imf"><figcaption><span>${name}</span><b>${b.toFixed(dp)}${unit}</b>${ch}</figcaption>${spark(v, 160, 34)}<small class="imr">${md(h[0][0])}~${md(h[h.length - 1][0])} · 최저 ${Math.min(...v).toFixed(dp)} · 최고 ${Math.max(...v).toFixed(dp)} · ${src}</small></figure>`);
     };
     // 주요 중앙은행 기준금리 한눈에: 지금 값과 받은 기간 안 마지막 변경(날짜) — 지표 줄·일정과 같은 자료
-    const cb = [["미국", m.fed, (r) => `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`], ["유로존", m.ecb, (r) => `${r.v.toFixed(2)}%`],
-      ["영국", m.boe, (r) => `${r.v.toFixed(2)}%`], ["한국", k.rate, (r) => `${r.v.toFixed(2)}%`]].filter((x) => x[1]);
+    const cb = [["미국", m.fed, (r) => `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`, /FOMC 금리 결정/], ["유로존", m.ecb, (r) => `${r.v.toFixed(2)}%`, /유럽중앙은행 금리 결정/],
+      ["영국", m.boe, (r) => `${r.v.toFixed(2)}%`, /영국 중앙은행 금리 결정/], ["한국", k.rate, (r) => `${r.v.toFixed(2)}%`, /한국은행.*기준금리/]].filter((x) => x[1]);
+    // 다음 결정일: 경제 일정(calendar.json)에서 오늘 이후 첫 결정 — 일정이 아직 없으면 빈칸
+    const nx = (re) => { const t = kstToday(), x = CAL && (CAL.items || []).filter((y) => y.date >= t && re.test(y.title)).sort((a, b) => a.date.localeCompare(b.date))[0]; return x ? `<small class="flat inx">다음 ${dd(x.date)}</small>` : ""; };
     if (cb.length >= 2) {
       const chg = (r) => r.cd ? `<small class="${r.chg > 0 ? "up" : "down"}">${r.chg > 0 ? "▲" : "▼"}${Math.abs(r.chg).toFixed(2)} ${md(r.cd)}</small>` : r.p != null && r.p !== r.v ? mv(r.v, r.p, 2) : `<small class="flat">${r.cd === undefined ? "전월과 같음" : "변경 없음"}</small>`;
-      rows.push(`<figure class="imf icb"><figcaption><span>중앙은행 기준금리</span></figcaption><dl>${cb.map(([n, r, f]) => `<dt>${n}</dt><dd><b>${f(r)}</b>${chg(r)}</dd>`).join("")}</dl><small class="imr">미국 목표 범위(뉴욕 연준) · 유로존 예금금리(ECB 통계) · 영국 Bank Rate(영란은행, OGL) · 한국(한국은행 ECOS)</small></figure>`);
+      rows.push(`<figure class="imf icb"><figcaption><span>중앙은행 기준금리</span></figcaption><dl>${cb.map(([n, r, f, re]) => `<dt>${n}</dt><dd><b>${f(r)}</b>${chg(r)}${nx(re)}</dd>`).join("")}</dl><small class="imr">미국 목표 범위(뉴욕 연준) · 유로존 예금금리(ECB 통계) · 영국 Bank Rate(영란은행, OGL) · 한국(한국은행 ECOS)</small></figure>`);
     }
     const cv = m.ust && m.ust.curve;
     if (cv && cv.v && cv.pv) {
@@ -682,6 +685,7 @@
       return;
     }
     renderCal();
+    if (MKT && $("#imh")) $("#imh").innerHTML = mkHist(MKT); // 다음 결정일은 일정이 온 뒤에 채운다
     renderInv();
     renderLead();
     renderKpis();
