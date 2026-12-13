@@ -681,7 +681,7 @@ def markets(out: Path) -> bool:
             old = json.loads(p.read_text("utf-8"))
             fresh = datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6)
             new_key = os.environ.get("ECOS_API_KEY") and "kr" not in old  # 키를 막 넣었으면 기다리지 않고 받는다
-            new_key = new_key or "h" not in old.get("ust", {})  # 흐름 그래프 값(h)이 없던 옛 형식이면 바로 다시 받는다
+            new_key = new_key or "curve" not in old.get("ust", {})  # 흐름 그래프·수익률 곡선이 없던 옛 형식이면 바로 다시 받는다
             if fresh and not new_key:
                 return False
         except Exception:  # noqa: BLE001

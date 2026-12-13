@@ -40,6 +40,28 @@ def parse_treasury(xml: str) -> list[tuple[str, float, float]]:
     return sorted(out)
 
 
+TENORS = ("3MONTH", "2YEAR", "5YEAR", "10YEAR", "30YEAR")
+
+
+def parse_curve(xml: str) -> list[tuple[str, list[float]]]:
+    """수익률 곡선용: 날짜마다 3개월·2년·5년·10년·30년 금리(하나라도 비면 그날은 뺀다)."""
+    out = []
+    for p in re.findall(r"<m:properties>(.*?)</m:properties>", xml, re.S):
+        d = re.search(r"<d:NEW_DATE[^>]*>(\d{4}-\d{2}-\d{2})", p)
+        v = [re.search(rf"<d:BC_{t}[^>]*>([\d.]+)<", p) for t in TENORS]
+        if d and all(v):
+            out.append((d.group(1), [float(x.group(1)) for x in v]))
+    return sorted(out)
+
+
+def curve_pair(c: list) -> dict | None:
+    """가장 최근 날과 21영업일(약 한 달) 전. 자료가 그보다 짧으면 가장 오래된 날."""
+    if len(c) < 2:
+        return None
+    (pd, pv), (d, v) = c[max(0, len(c) - 22)], c[-1]
+    return {"d": d, "v": v, "pd": pd, "pv": pv}
+
+
 def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     out = []
     for d, body in re.findall(r"<Cube time=['\"](\d{4}-\d{2}-\d{2})['\"]>(.*?)</Cube>", xml, re.S):
@@ -49,11 +71,14 @@ def parse_ecb(xml: str) -> list[tuple[str, dict]]:
     return sorted(out, reverse=True)
 
 
-def build(ust: list, fx: list) -> dict:
+def build(ust: list, fx: list, curve: list | None = None) -> dict:
     m = {}
     if len(ust) >= 2:
         (_, p2, p10), (d, y2, y10) = ust[-2], ust[-1]
         m["ust"] = {"d": d, "y2": y2, "y10": y10, "p2": p2, "p10": p10, "h": [list(x) for x in ust[-65:]]}
+    cv = curve_pair(curve or [])
+    if cv and "ust" in m:
+        m["ust"]["curve"] = cv
     if len(fx) >= 2:
         m["fx"] = {"d": fx[0][0], "r": fx[0][1], "p": fx[1][1], "h": [[d, *(r[c] for c in CUR)] for d, r in reversed(fx[:65])]}
     return m
@@ -61,21 +86,23 @@ def build(ust: list, fx: list) -> dict:
 
 def fetch(today) -> dict:
     """이번 달과 지난달 국채 금리(달 초에는 이번 달 치가 하루뿐이라), ECB 90일 환율."""
-    ust, fx = [], []
+    ust, fx, curve = [], [], []
     try:
         yms, d = [], today
         for _ in range(4):  # 이번 달과 앞의 석 달(흐름 그래프 65영업일)
             yms.insert(0, f"{d.year}{d.month:02d}")
             d = date.fromordinal(d.replace(day=1).toordinal() - 1)
         for ym in yms:
-            ust += parse_treasury(get(UST_URL.format(ym)))
+            xml = get(UST_URL.format(ym))
+            ust += parse_treasury(xml)
+            curve += parse_curve(xml)
     except Exception as e:  # noqa: BLE001
         print(f"  ! 국채 금리: {e.__class__.__name__}: {e}")
     try:
         fx = parse_ecb(get(ECB_URL))
     except Exception as e:  # noqa: BLE001
         print(f"  ! ECB 환율: {e.__class__.__name__}: {e}")
-    return build(sorted(set(ust)), fx)
+    return build(sorted(set(ust)), fx, sorted({d: v for d, v in curve}.items()))
 
 
 def parse_ecos(txt: str) -> list[tuple[str, float]]:
