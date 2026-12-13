@@ -722,11 +722,24 @@
   // 금리 결정 일정에 지금 금리(지표 줄과 같은 자료): 연준 목표 범위, ECB 예금금리, 한국은행 기준금리
   function nowRate(x) {
     const m = MKT || {};
+    if (x.date < kstToday()) return rateDone(x);
     let v = "";
     if (/FOMC 금리 결정/.test(x.title) && m.fed) v = `${m.fed.lo.toFixed(2)}~${m.fed.hi.toFixed(2)}%`;
     else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) v = `예금금리 ${m.ecb.v.toFixed(2)}%`;
     else if (/한국은행.*기준금리/.test(x.title) && m.kr && m.kr.rate) v = `${m.kr.rate.v.toFixed(2)}%`;
     return v ? `<span class="icv">지금 ${v}</span>` : "";
+  }
+
+  // 지난 금리 결정의 결과: 금리 자료의 마지막 변경일이 결정 직후(연준 0~2일, ECB 0~8일 — 새 금리 적용일)면 인상·인하, 그 뒤 자료가 있으면 동결
+  function rateDone(x) {
+    const m = MKT || {}, gap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+    let r = null, win = 0, lab = "";
+    if (/FOMC 금리 결정/.test(x.title) && m.fed) { r = m.fed; win = 2; lab = `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`; }
+    else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) { r = m.ecb; win = 8; lab = `예금금리 ${r.v.toFixed(2)}%`; }
+    if (!r) return "";
+    if (r.cd && gap(r.cd, x.date) >= 0 && gap(r.cd, x.date) <= win) return `<span class="icv"><b>결과</b> ${r.chg > 0 ? "인상" : "인하"} ${Math.abs(r.chg).toFixed(2)}%p → <b>${lab}</b><small class="${r.chg > 0 ? "up" : "down"}">${r.chg > 0 ? "▲" : "▼"}</small></span>`;
+    if (gap(r.d, x.date) > win) return `<span class="icv"><b>결과</b> 동결 ${lab}</span>`;
+    return "";
   }
 
   // 결과 수치: 항목마다 이전 → 결과와 높낮이 화살표(값이 커졌나 작아졌나만, 좋고 나쁨 판단 없음 — econcal.change)
@@ -741,9 +754,9 @@
     if (!box || !CAL) return;
     const today = kstToday(), shown = new Set(calRows(calAll ? 21 : 14).map((x) => x.id));
     const xs = calPick(CAL.items || []).filter((x) => x.date < today && x.cat !== "market" && !shown.has(x.id) && (x.actual || x.imp >= 2))
-      .sort((a, b) => (!!b.actual - !!a.actual) || b.date.localeCompare(a.date)).slice(0, 4);
+      .sort((a, b) => (!!(b.actual || rateDone(b)) - !!(a.actual || rateDone(a))) || b.date.localeCompare(a.date)).slice(0, 4);
     box.hidden = !xs.length;
-    box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? resultHTML(x) : ""}</span></li>`).join("");
+    box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? resultHTML(x) : rateDone(x)}</span></li>`).join("");
   }
 
   // 시장에 닿는 이슈(AI, brief.json inv): 사실·닿는 분야·번지면/가라앉으면 나올 보도·관련 일정, 첫 나라의 최근 6일 기사 수
