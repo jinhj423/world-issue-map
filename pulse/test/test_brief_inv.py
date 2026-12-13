@@ -60,3 +60,9 @@ class InvRules(unittest.TestCase):
 
     def test_drops_stat_numbers_from_summary(self):
         self.assertEqual(BR.inv_items({"items": [one(s="폭발 보도가 이어졌고 시장 기사 수는 평소의 5.89배입니다.")]}, NAMES, CAL), [])
+
+
+class CalFitsOil(unittest.TestCase):
+    def test_oil_issue_links_eia(self):
+        self.assertTrue(BR.cal_fits("미국 주간 원유 재고(EIA)", ["원유·가스"]))
+        self.assertFalse(BR.cal_fits("미국 주간 원유 재고(EIA)", ["반도체·기술"]))

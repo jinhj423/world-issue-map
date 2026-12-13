@@ -512,7 +512,7 @@ function aboutPage(req, env) {
 <ul class="plain">
 <li><span>보도량·분야·논조·사건 종류</span><a href="https://www.gdeltproject.org/">The GDELT Project</a></li>
 <li><span>세계에서 있었던 일</span><a href="https://en.wikipedia.org/wiki/Portal:Current_events">위키백과 Portal:Current events(CC BY-SA 4.0)</a></li>
-<li><span>경제 일정</span><span class="v">미국 연준·경제분석국·인구조사국·노동통계국, 유럽중앙은행, 영국 중앙은행, 일본은행, 한국은행, 산업통상자원부, NYSE 공개 일정</span></li>
+<li><span>경제 일정</span><span class="v">미국 연준·경제분석국·인구조사국·노동통계국, 유럽중앙은행, 영국 중앙은행, 일본은행, 한국은행, 산업통상자원부, NYSE, 미 에너지정보청(EIA) 공개 일정</span></li>
 <li><span>지표 이전·결과 수치</span><a href="https://www.bls.gov/developers/">미 노동통계국(BLS) 공개 API</a></li>
 <li><span>미 국채 2년·10년 금리</span><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates">미 재무부 Daily Treasury Par Yield Curve</a></li>
 <li><span>유로 기준 환율(달러·엔·원)</span><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">출처: ECB 통계(ECB 값 그대로, 교차 계산 없음)</a></li>

@@ -134,3 +134,24 @@ class CarryPast(unittest.TestCase):
         from datetime import date
         got = EC.carry_past([{"id": "z", "date": "2026-12-20", "title": "취소됨"}], [], date(2026, 12, 13))
         self.assertEqual(got, [])
+
+
+class EiaWeekly(unittest.TestCase):
+    """미 에너지정보청 주간 석유 현황: 수요일 10:30(미 동부), 그 주 월~수가 휴일이면 목요일 11:00."""
+
+    def test_wednesday_kst(self):
+        from datetime import date
+        xs = EC.eia_weekly(date(2026, 12, 13), 7, [])
+        self.assertEqual([(x["date"], x["time"]) for x in xs], [("2026-12-17", "00:30")])  # 12.16(수) 10:30 EST
+        self.assertEqual(xs[0]["title"], "미국 주간 원유 재고(EIA)")
+        self.assertEqual(xs[0]["country"], "US")
+
+    def test_holiday_week_moves_to_thursday(self):
+        from datetime import date
+        xs = EC.eia_weekly(date(2027, 1, 15), 7, ["2027-01-18"])  # 월요일 휴장 주
+        self.assertEqual([(x["date"], x["time"]) for x in xs], [("2027-01-22", "01:00")])
+
+    def test_summer_time(self):
+        from datetime import date
+        xs = EC.eia_weekly(date(2027, 6, 7), 7, [])
+        self.assertEqual([(x["date"], x["time"]) for x in xs], [("2027-06-09", "23:30")])

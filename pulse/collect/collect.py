@@ -646,7 +646,9 @@ def calendar(out: Path) -> bool:
     cb.earnings = lambda *a, **k: []
     more = json.loads((Path(__file__).resolve().parent / "econ_fixed.json").read_text("utf-8"))
     base = cb.fixed_items
-    cb.fixed_items = lambda fixed: base(fixed) + EC.extra_items(more)
+    t0 = datetime.now(KST).date() - timedelta(days=2)
+    eia = EC.eia_weekly(t0, 47, [x["date"] for x in more.get("us_closed", [])])
+    cb.fixed_items = lambda fixed: base(fixed) + EC.extra_items(more) + eia
     cal = cb.build()
     cal["items"] = [x for x in cal["items"] if x.get("cat") != "earn"]
     cal["items"] = EC.carry_past(old.get("items", []), cal["items"], datetime.now(KST).date())  # 최근 7일 발표 결과를 남긴다
@@ -661,7 +663,7 @@ def calendar(out: Path) -> bool:
                 if k in keep.get(x["id"], {}):
                     x[k] = keep[x["id"]][k]
     cal["v"] = CAL_V
-    cal["note"] = "연준·BEA·Census·BLS·한국은행·유럽중앙은행·영국 중앙은행·일본은행·NYSE·산업통상자원부 공개 일정, 수치는 BLS"
+    cal["note"] = "연준·BEA·Census·BLS·한국은행·유럽중앙은행·영국 중앙은행·일본은행·NYSE·산업통상자원부·EIA 공개 일정, 수치는 BLS"
     p.write_text(json.dumps(cal, ensure_ascii=False, separators=(",", ":")), "utf-8")
     print(f"calendar.json: {len(cal['items'])}건, 수치 {sum('prev' in x or 'actual' in x for x in cal['items'])}건")
     return True

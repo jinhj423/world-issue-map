@@ -44,6 +44,24 @@ def extra_items(fixed: dict) -> list[dict]:
     return out
 
 
+EIA_SRC = "https://www.eia.gov/petroleum/supply/weekly/schedule.php"
+
+
+def eia_weekly(start: date, days: int, closed: list[str]) -> list[dict]:
+    """미 에너지정보청(EIA) 주간 석유 현황(원유 재고): 수요일 10:30 미 동부 시각, 그 주 월~수에 휴일이 있으면 목요일 11:00."""
+    out, et = [], ZoneInfo("America/New_York")
+    d = start
+    while d <= start + timedelta(days=days):
+        if d.weekday() == 2:
+            mon = d - timedelta(days=2)
+            late = any((mon + timedelta(days=i)).isoformat() in closed for i in range(3))
+            r = d + timedelta(days=1) if late else d
+            k = datetime(r.year, r.month, r.day, 11 if late else 10, 0 if late else 30, tzinfo=et).astimezone(KST)
+            out.append(item(k.date().isoformat(), k.strftime("%H:%M"), "US", "econ", "미국 주간 원유 재고(EIA)", 1, EIA_SRC))
+        d += timedelta(days=1)
+    return out
+
+
 # ── 지표 수치(이전·결과): BLS 공개 API v1 ──
 BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 # 일정 제목 → (계열, 꼴). 물가는 계절조정 지수로 전월비, 원계열 지수로 전년비(BLS 발표와 같은 방식)
