@@ -659,7 +659,7 @@
   }
   async function loadMkt() {
     if (ED !== "invest") return;
-    try { MKT = await getJSON("/data/markets.json"); renderMkt(MKT); if (CAL) renderCal(); } catch (e) { /* 지표 줄은 없어도 화면은 그대로 */ }
+    try { MKT = await getJSON("/data/markets.json"); renderMkt(MKT); if (CAL) { renderCal(); renderLead(); } } catch (e) { /* 지표 줄은 없어도 화면은 그대로 */ }
     fitInv();
   }
 
@@ -819,7 +819,21 @@
     const b = wk.length ? `7일 안에 <b>${wk.slice(0, 3).map((x) => esc(x.title)).join("·")}</b>${wk.length > 3 ? ` 등 ${wk.length}건` : ""}이 있습니다.` : "7일 안에 잡힌 중요 일정은 없습니다.";
     const iv = (B && B.inv && B.inv.items) || [];
     const c = iv.length ? `시장에 닿는 이슈는 <b>${esc(iv[0].t)}</b>${iv.length > 1 ? ` 등 ${iv.length}개` : ""}이고, ` : "";
-    $("#ilead").innerHTML = `${c}${a ? `${a}, ` : ""}${b}`;
+    $("#ilead").innerHTML = `${c}${a ? `${a}, ` : ""}${b}${recentDone()}`;
+  }
+  // 최근 3일 나온 결과 한 문장: 지표는 이전→결과(전년비 먼저), 금리 결정은 인상·인하·동결. 좋고 나쁨 판단 없이 숫자만.
+  function recentDone() {
+    const today = kstToday(), from = new Date(Date.parse(`${today}T12:00:00+09:00`) - 3 * 864e5).toISOString().slice(0, 10);
+    const xs = ((CAL && CAL.items) || []).filter((x) => x.date >= from && x.date < today && x.cat !== "market").map((x) => {
+      if (x.chg && x.chg.length) {
+        const c = x.chg.find((k) => /전년/.test(k[0])) || x.chg[0];
+        return [x, `${esc(x.title)} ${esc(c[0])} ${esc(c[1])}→<b>${esc(c[2])}</b>`];
+      }
+      const r = rateDone(x).match(/결과<\/b> (인상|인하) ([\d.]+)%p|결과<\/b> (동결)/);
+      if (r) return [x, `${esc(x.title.replace(/ 금리 결정$/, ""))} 금리 <b>${r[3] || `${r[2]}%p ${r[1]}`}</b>`];
+      return null;
+    }).filter(Boolean).sort((a, b) => (b[0].imp - a[0].imp) || b[0].date.localeCompare(a[0].date)).slice(0, 2);
+    return xs.length ? ` 최근 3일 발표는 ${xs.map((x) => x[1]).join(", ")}입니다.` : "";
   }
   // 세 칸 바닥 맞추기: 이슈 칸 높이에 맞춰 일정은 그 안에 들어가는 만큼만 보인다(나머지는 '모두 보기')
   function fitInv() {
