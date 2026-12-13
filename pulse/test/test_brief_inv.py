@@ -86,3 +86,25 @@ class CalFitsOil(unittest.TestCase):
     def test_oil_issue_links_eia(self):
         self.assertTrue(BR.cal_fits("미국 주간 원유 재고(EIA)", ["원유·가스"]))
         self.assertFalse(BR.cal_fits("미국 주간 원유 재고(EIA)", ["반도체·기술"]))
+
+
+class Since(unittest.TestCase):
+    """이슈가 언제부터 이어졌는지(2026-12-13 회차 3): 지난 정리와 나라·분야가 겹치면 처음 본 시각을 물려받는다."""
+
+    def test_new_issue_starts_now(self):
+        new = [{"t": "가", "c": ["IR"], "f": ["원유·가스"]}]
+        BR.carry_since(new, [], "2026-12-13T20:00+09:00", "2026-12-13T22:00+09:00")
+        self.assertEqual(new[0]["since"], "2026-12-13T22:00+09:00")
+
+    def test_same_country_and_field_keeps_since(self):
+        old = [{"t": "옛", "c": ["IR", "QA"], "f": ["원유·가스", "해운·물류"], "since": "2026-12-12T08:00+09:00"}]
+        new = [{"t": "새 제목", "c": ["QA"], "f": ["해운·물류"]}, {"t": "다른", "c": ["IR"], "f": ["무역·관세"]}]
+        BR.carry_since(new, old, "2026-12-13T20:00+09:00", "2026-12-13T22:00+09:00")
+        self.assertEqual(new[0]["since"], "2026-12-12T08:00+09:00")
+        self.assertEqual(new[1]["since"], "2026-12-13T22:00+09:00")
+
+    def test_old_without_since_uses_old_time(self):
+        old = [{"t": "옛", "c": ["US"], "f": ["무역·관세"]}]
+        new = [{"t": "새", "c": ["US"], "f": ["무역·관세"]}]
+        BR.carry_since(new, old, "2026-12-13T20:00+09:00", "2026-12-13T22:00+09:00")
+        self.assertEqual(new[0]["since"], "2026-12-13T20:00+09:00")

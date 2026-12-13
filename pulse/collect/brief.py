@@ -158,6 +158,13 @@ def country_chunk(cs: dict, isos: list[str]) -> dict:
     return res
 
 
+def carry_since(new: list[dict], old: list[dict], old_at: str, now: str) -> None:
+    """지난 정리에 나라와 분야가 하나씩 겹치는 이슈가 있으면 그 '처음 본 시각'을 물려받고, 없으면 지금부터 센다."""
+    for it in new:
+        hit = next((o for o in old if set(o.get("c") or []) & set(it.get("c") or []) and set(o.get("f") or []) & set(it.get("f") or [])), None)
+        it["since"] = (hit.get("since") or old_at) if hit else now
+
+
 def invest_issues(out: Path, cs: dict, res: dict, world, w: dict) -> dict | None:
     """투자자판 '시장에 닿는 이슈' — 나라 요약·세계 브리핑·시장 기사 통계·3주 경제 일정을 한 번 더 묻는다."""
     try:
@@ -243,7 +250,11 @@ def main():
             world = {"items": items[:6]}
     except Exception as e:  # noqa: BLE001
         print(f"  ! AI 세계 브리핑: {e.__class__.__name__}: {e}")
-    inv = invest_issues(out, cs, res, world, w) or (old.get("inv") if old.get("v") == VER else None)
+    inv = invest_issues(out, cs, res, world, w)
+    if inv:
+        carry_since(inv["items"], (old.get("inv") or {}).get("items") or [], old.get("at") or "", now.isoformat(timespec="minutes"))
+    else:
+        inv = old.get("inv") if old.get("v") == VER else None
     outj = {"v": VER, "at": now.isoformat(timespec="minutes"), "asof": data.get("asof"), "countries": res,
             "m": sum(len(v["t"]) for v in cs.values()), "w": len(data.get("world", {}).get("wiki", []))}
     if world:

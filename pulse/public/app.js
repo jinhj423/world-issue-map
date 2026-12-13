@@ -701,13 +701,22 @@
       const ev = cc && (cc.ra || [])[0];
       const cals = (it.cal || []).map((id) => byId[id]).filter(Boolean);
       return `<article class="iis" id="iss-${i}">
-        <div class="ih"><h3>${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}</h3>${L ? `<span class="isp" title="${esc(name(c0))} 최근 6일 기사 수">${L.svg}<small>${ev ? `${esc(evName(ev[0]))} ${fmt(ev[1])}건(${evRatio(ev[2], ev[3])})` : `${esc(name(c0))} 기사, 6일`}</small></span>` : ""}</div>
+        <div class="ih"><h3>${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}${sinceTag(it.since, B.at)}</h3>${L ? `<span class="isp" title="${esc(name(c0))} 최근 6일 기사 수">${L.svg}<small>${ev ? `${esc(evName(ev[0]))} ${fmt(ev[1])}건(${evRatio(ev[2], ev[3])})` : `${esc(name(c0))} 기사, 6일`}</small></span>` : ""}</div>
         <p class="iix">${esc(it.s)}</p>
         <dl class="idl"><dt>닿는 분야</dt><dd>${it.f.map((f) => `<span class="itg">${esc(f)}</span>`).join("")}</dd>
         <dt class="ix2">번지면 나올 보도</dt><dd class="ix2">${esc(it.up)}</dd><dt class="ix2">가라앉으면 나올 보도</dt><dd class="ix2">${esc(it.dn)}</dd>
         ${cals.length ? `<dt class="ix2">확인할 날</dt><dd class="ix2">${cals.map((x) => `<a href="#cal-${esc(x.id)}">${dd(x.date)} ${esc(x.title)}</a>`).join(", ")}</dd>` : ""}</dl>
         <button type="button" class="iop" aria-expanded="false">번지면·가라앉으면 보기</button></article>`;
     }).join("");
+  }
+
+  // 이슈가 언제부터 이어졌나: 지난 정리와 나라·분야가 겹치면 처음 본 시각을 물려받는다(brief.py carry_since)
+  function sinceTag(since, at) {
+    if (!since || !at) return "";
+    const h = (Date.parse(at) - Date.parse(since)) / 3600e3;
+    if (!(h >= 0)) return "";
+    const t = h < 2 ? "새로" : h < 24 ? `${Math.floor(h)}시간째` : `${Math.floor(h / 24)}일째`;
+    return `<span class="isn${h < 2 ? " new" : ""}" title="${esc(String(since).slice(5, 16).replace("T", " "))}부터 시장 이슈로 정리됨">${t}</span>`;
   }
 
   // 맨 위 한 줄: 시장 분야 중 어제보다 가장 크게 늘어난 곳 + 7일 안의 중요 일정(규칙으로 쓰는 문장, AI 아님)
