@@ -553,6 +553,10 @@
 
   // 경제 일정(투자자판 맨 위 가운데 칸): 2주, 날짜마다 묶고 D-날, 이전·결과 수치. 휴장일은 흐리게.
   let CAL = null, calAll = false;
+  // 일정 거르기(나라·★만): 이 기기에 기억, 구독(.ics) 주소에도 같은 조건을 붙인다
+  let calF = { c: "", hi: false };
+  try { calF = Object.assign(calF, JSON.parse(localStorage.getItem("wp-calf") || "{}")); } catch (e) {}
+  const calPick = (xs) => xs.filter((x) => (!calF.c || x.country === calF.c) && (!calF.hi || x.cat === "market" || x.imp >= 3));
   const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const dUntil = (d) => Math.round((Date.parse(`${d}T00:00:00+09:00`) - Date.parse(`${kstToday()}T00:00:00+09:00`)) / 864e5);
   const dLabel = (d) => { const n = dUntil(d); return n === 0 ? "오늘" : n === 1 ? "내일" : n < 0 ? "지남" : `D-${n}`; };
@@ -657,8 +661,9 @@
   }
   function renderCal() {
     if (ED !== "invest" || !CAL) return;
-    const ol = $("#cal-list"), rows = calRows(calAll ? 21 : 14), more = $("#cal-more");
-    if (!rows.length) { ol.innerHTML = `<li class="state">앞으로 2주 안에 잡힌 공개 일정이 없습니다.</li>`; more.hidden = true; return; }
+    const ol = $("#cal-list"), rows = calPick(calRows(calAll ? 21 : 14)), more = $("#cal-more");
+    renderCalF();
+    if (!rows.length) { ol.innerHTML = `<li class="state">${calF.c || calF.hi ? "고른 조건에 맞는 일정이 없습니다." : "앞으로 2주 안에 잡힌 공개 일정이 없습니다."}</li>`; more.hidden = true; renderPast(); return; }
     const linked = {};
     ((B && B.inv && B.inv.items) || []).forEach((it, i) => (it.cal || []).forEach((id) => { if (!linked[id]) linked[id] = [i, it.t]; }));
     let last = "";
@@ -671,10 +676,28 @@
       return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span>${x.about ? `<button type="button" class="iqb" aria-expanded="false" aria-label="${esc(x.title)} 설명">?</button>` : ""}<span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${x.about ? `<span class="icx">${esc(x.about)}</span>` : ""}${num}${li}</span></li>`;
     }).join("");
     renderPast();
-    const n3 = calRows(21).length;
-    more.hidden = n3 <= calRows(14).length;
+    const n3 = calPick(calRows(21)).length;
+    more.hidden = n3 <= calPick(calRows(14)).length;
     more.textContent = calAll ? "2주만 보기" : `3주 일정 모두 보기 (${n3}건)`;
     more.setAttribute("aria-expanded", calAll);
+  }
+
+  // 거르기 줄: 전체 · 3주 안에 일정이 있는 나라(건수) · ★만
+  function renderCalF() {
+    const box = $("#cal-f"), n = {};
+    for (const x of calRows(21)) n[x.country] = (n[x.country] || 0) + 1;
+    const ks = Object.keys(CTRY).filter((k) => n[k]);
+    box.hidden = ks.length < 2;
+    const b = (v, on, t) => `<button type="button" data-cf="${v}" aria-pressed="${on}">${t}</button>`;
+    box.innerHTML = b("", !calF.c, "전체") + ks.map((k) => b(k, calF.c === k, `${CTRY[k]} <small>${n[k]}</small>`)).join("") +
+      `<span class="icfs" aria-hidden="true"></span>` + b("hi", calF.hi, "★ 중요만");
+    const ics = $("#cal-ics");
+    if (ics) {
+      const q = [calF.c ? `c=${calF.c}` : "", calF.hi ? "hi=1" : ""].filter(Boolean).join("&");
+      const base = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `webcal://${location.host}` : "";
+      ics.href = `${base}/invest/calendar.ics${q ? `?${q}` : ""}`;
+      ics.textContent = q ? "이 조건으로 내 캘린더 앱에 구독(.ics)" : "내 캘린더 앱에 구독(.ics)";
+    }
   }
 
   // 결과 수치: 항목마다 이전 → 결과와 높낮이 화살표(값이 커졌나 작아졌나만, 좋고 나쁨 판단 없음 — econcal.change)
@@ -688,7 +711,7 @@
     const box = $("#cal-past");
     if (!box || !CAL) return;
     const today = kstToday(), shown = new Set(calRows(calAll ? 21 : 14).map((x) => x.id));
-    const xs = (CAL.items || []).filter((x) => x.date < today && x.cat !== "market" && !shown.has(x.id) && (x.actual || x.imp >= 2))
+    const xs = calPick(CAL.items || []).filter((x) => x.date < today && x.cat !== "market" && !shown.has(x.id) && (x.actual || x.imp >= 2))
       .sort((a, b) => (!!b.actual - !!a.actual) || b.date.localeCompare(a.date)).slice(0, 4);
     box.hidden = !xs.length;
     box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? resultHTML(x) : ""}</span></li>`).join("");
@@ -936,9 +959,14 @@
         b.setAttribute("aria-expanded", on);
         b.closest("li").classList.toggle("ox", on);
       });
-      // 애플 기기는 webcal:// 로 열어야 '구독'이 된다(다른 기기는 .ics 주소 그대로)
-      const ics = $("#cal-ics");
-      if (ics && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) ics.href = `webcal://${location.host}/invest/calendar.ics`;
+      // 일정 거르기 — 애플 기기는 webcal:// 로 열어야 '구독'이 된다(renderCalF)
+      $("#cal-f").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-cf]");
+        if (!b) return;
+        if (b.dataset.cf === "hi") calF.hi = !calF.hi; else calF.c = b.dataset.cf;
+        try { localStorage.setItem("wp-calf", JSON.stringify(calF)); } catch (e2) {}
+        renderCal(); fitInv();
+      });
       $("#iss").addEventListener("click", (e) => {
         const b = e.target.closest(".iop");
         if (!b) return;

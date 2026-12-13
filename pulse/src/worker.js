@@ -679,12 +679,21 @@ function icsFold(line) {
   return out.join("\r\n ");
 }
 const icsUtc = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-export function calIcs(cal, now, origin) {
+// 구독 주소 거르기 값: ?c=US,KR(나라), ?hi=1(★ 일정만). 모르는 나라 코드는 버린다.
+export function icsOpts(q) {
+  const c = String(q.get("c") || "").toUpperCase().split(",").filter((k) => CAL_CTRY[k]);
+  return { c, hi: q.get("hi") === "1" };
+}
+
+export function calIcs(cal, now, origin, opt = {}) {
   const from = new Date(now + 9 * 3600e3 - 30 * 864e5).toISOString().slice(0, 10);
+  const cs = opt.c || [], tag = [cs.map((k) => CAL_CTRY[k] || k).join("·"), opt.hi ? "★만" : ""].filter(Boolean).join(", ");
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//World Pulse//Invest Calendar//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    "X-WR-CALNAME:월드펄스 경제 일정", "X-WR-TIMEZONE:Asia/Seoul", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
+    `X-WR-CALNAME:월드펄스 경제 일정${tag ? ` (${tag})` : ""}`, "X-WR-TIMEZONE:Asia/Seoul", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
   for (const x of (cal && cal.items) || []) {
     if (!x.date || x.date < from || (x.cat !== "market" && !(x.imp >= 2))) continue;
+    if (cs.length && !cs.includes(x.country)) continue;
+    if (opt.hi && x.cat !== "market" && !(x.imp >= 3)) continue; // 휴장은 ★만에도 남긴다
     L.push("BEGIN:VEVENT", `UID:${x.id}@world-pulse`, `DTSTAMP:${icsUtc(now)}`);
     if (/^\d{2}:\d{2}$/.test(x.time || "")) {
       const t = Date.parse(`${x.date}T${x.time}:00+09:00`);
@@ -738,7 +747,7 @@ export default {
     if (path === "/invest/calendar.ics") {
       const cal = await data("calendar.json");
       if (!cal) return new Response("unavailable", { status: 503 });
-      return new Response(calIcs(cal, Date.now(), originOf(req, env)), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "content-disposition": "inline; filename=worldpulse-calendar.ics" } });
+      return new Response(calIcs(cal, Date.now(), originOf(req, env), icsOpts(url.searchParams)), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "content-disposition": "inline; filename=worldpulse-calendar.ics" } });
     }
     if (path === "/feed.xml") {
       const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
