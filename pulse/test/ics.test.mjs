@@ -37,3 +37,21 @@ test("설명에 정의·이전 값·출처 주소, 쉼표·줄바꿈은 ics 규�
   assert.match(s, /URL:https:\/\/www\.boj\.or\.jp/);
   for (const line of s.split("\r\n")) assert.ok(new TextEncoder().encode(line).length <= 75, line);
 });
+
+test("구독 주소 거르기: ?c=JP,KR은 그 나라만, ?hi=1은 ★ 일정만(휴장은 나라 거르기만 따름)", () => {
+  const j = calIcs(cal, now, "o", { c: ["JP"] });
+  assert.match(j, /일본은행/);
+  assert.doesNotMatch(j, /생산자물가|휴장/);
+  const h = calIcs(cal, now, "o", { hi: true });
+  assert.match(h, /일본은행/);
+  assert.doesNotMatch(h, /생산자물가/);
+  assert.match(h, /휴장\(성탄절\)/);
+  assert.match(h, /X-WR-CALNAME:월드펄스 경제 일정 \(★만\)/);
+  assert.match(calIcs(cal, now, "o", { c: ["JP", "US"] }), /X-WR-CALNAME:월드펄스 경제 일정 \(일본·미국\)/);
+});
+
+test("calFilter: 주소 값 읽기 — 모르는 나라 코드는 버린다", async () => {
+  const { icsOpts } = await import("../src/worker.js");
+  assert.deepEqual(icsOpts(new URLSearchParams("c=kr,JP,XX&hi=1")), { c: ["KR", "JP"], hi: true });
+  assert.deepEqual(icsOpts(new URLSearchParams("")), { c: [], hi: false });
+});
