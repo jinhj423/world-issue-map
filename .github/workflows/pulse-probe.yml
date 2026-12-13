@@ -1,4 +1,4 @@
-name: 월드펄스 배포 점검(임시)
+name: 월드펄스 배포 점검(임시) 
 on:
   push:
     branches: [claude/project-thread-txyvyv]
