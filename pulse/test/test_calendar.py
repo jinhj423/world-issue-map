@@ -1,0 +1,82 @@
+"""경제 일정 고정 목록(pulse/collect/econcal.py extra_items). 실행: python3 -m unittest discover -s pulse/test -p 'test_*.py'"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "collect"))
+import econcal as EC  # noqa: E402
+
+
+def by_title(xs, word):
+    return [x for x in xs if word in x["title"]]
+
+
+class Fixed(unittest.TestCase):
+    def test_central_banks_in_kst_with_summer_time(self):
+        xs = EC.extra_items({"ecb": ["2026-12-17", "2027-06-10"], "boe": ["2027-02-04", "2027-06-17"], "boj": ["2026-12-18"]})
+        ecb = by_title(xs, "유럽중앙은행")
+        self.assertEqual([(x["date"], x["time"]) for x in ecb], [("2026-12-17", "22:15"), ("2027-06-10", "21:15")])
+        self.assertTrue(all(x["country"] == "EU" and x["cat"] == "policy" and x["imp"] == 3 for x in ecb))
+        boe = by_title(xs, "영국")
+        self.assertEqual([(x["date"], x["time"]) for x in boe], [("2027-02-04", "21:00"), ("2027-06-17", "20:00")])
+        boj = by_title(xs, "일본은행")
+        self.assertEqual([(x["date"], x["time"], x["country"]) for x in boj], [("2026-12-18", "—", "JP")])
+
+    def test_bok_and_us_market_holidays(self):
+        self.assertEqual(by_title(EC.cb.fixed_items({"bok": [{"date": "2027-01-14", "time": "—"}]}), "금통위")[0]["date"], "2027-01-14")
+        xs = EC.extra_items({"us_closed": [{"date": "2026-12-25", "name": "성탄절"}]})
+        h = by_title(xs, "휴장")[0]
+        self.assertEqual((h["date"], h["title"], h["cat"], h["imp"]), ("2026-12-25", "미국 증시 휴장(성탄절)", "market", 1))
+
+    def test_korea_trade_on_first_of_month(self):
+        xs = EC.extra_items({"kr_trade": {"from": "2026-12", "to": "2027-02"}})
+        kr = by_title(xs, "수출입")
+        self.assertEqual([(x["date"], x["time"], x["period"]) for x in kr],
+                         [("2026-12-01", "09:00", "2026년 11월"), ("2027-01-01", "09:00", "2026년 12월"), ("2027-02-01", "09:00", "2027년 1월")])
+        self.assertTrue(all(x["country"] == "KR" and x["imp"] == 2 for x in kr))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def series(**kw):
+    # {"CUSR0000SA0": {"2026-10": 100.0, "2026-11": 100.4}} 꼴
+    return kw
+
+
+class Values(unittest.TestCase):
+    S = series(CUSR0000SA0={"2026-09": 100.0, "2026-10": 100.3, "2026-11": 100.7},
+               CUUR0000SA0={"2025-10": 97.0, "2025-11": 97.1, "2026-10": 100.6, "2026-11": 100.7},
+               CES0000000001={"2026-09": 159071, "2026-10": 159215, "2026-11": 159209},
+               LNS14000000={"2026-10": 4.1, "2026-11": 4.0},
+               WPSFD4={"2026-09": 159.699, "2026-10": 160.254}, WPUFD4={"2025-10": 150.0, "2026-10": 159.75})
+
+    def test_cpi_actual_and_previous(self):
+        it = {"title": "미국 소비자물가(CPI)", "period": "2026년 11월"}
+        EC.add_values([it], self.S)
+        self.assertEqual(it["actual"], "전월비 0.4%·전년비 3.7%")
+        self.assertEqual(it["prev"], "전월비 0.3%·전년비 3.7%")
+
+    def test_ppi_not_out_yet_has_only_previous(self):
+        it = {"title": "미국 생산자물가(PPI)", "period": "2026년 11월"}
+        EC.add_values([it], self.S)
+        self.assertNotIn("actual", it)
+        self.assertEqual(it["prev"], "전월비 0.3%·전년비 6.5%")
+
+    def test_jobs_change_in_people_and_unemployment(self):
+        it = {"title": "미국 고용보고서(비농업 고용)", "period": "2026년 11월"}
+        EC.add_values([it], self.S)
+        self.assertEqual(it["actual"], "일자리 -6천 명·실업률 4.0%")
+        self.assertEqual(it["prev"], "일자리 +14.4만 명·실업률 4.1%")
+
+    def test_unknown_or_no_period_untouched(self):
+        xs = [{"title": "미국 PCE 물가(개인소득·지출)", "period": "2026년 11월"}, {"title": "미국 소비자물가(CPI)"}]
+        EC.add_values(xs, self.S)
+        self.assertTrue(all("prev" not in x and "actual" not in x for x in xs))
+
+    def test_parse_bls_response(self):
+        r = {"status": "REQUEST_SUCCEEDED", "Results": {"series": [{"seriesID": "LNS14000000", "data": [
+            {"year": "2026", "period": "M11", "value": "4.0"}, {"year": "2026", "period": "M13", "value": "4.1"}]}]}}
+        self.assertEqual(EC.parse_bls(r), {"LNS14000000": {"2026-11": 4.0}})

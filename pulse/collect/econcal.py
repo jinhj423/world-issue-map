@@ -1,0 +1,134 @@
+"""월드펄스 투자자판 경제 일정 보태기 — 세계 이슈 지도와 같이 쓰는 scripts/calendar_build.py 위에 얹는다(그쪽 화면은 미국·한국만 가정하므로 건드리지 않는다).
+
+- 해외 중앙은행(유럽·영국·일본) 금리 결정, 미국 증시 휴장일, 한국 수출입동향: econ_fixed.json(공식 일정표에서 옮긴 날짜, 해마다 갱신)
+- 지표 수치(이전·결과): 미 노동통계국 BLS 공개 API v1(키 없음, 하루 25회 — 6시간마다 한 번 묻는다)·미 인구조사국 Census 경제지표 API.
+  둘 다 미 연방 정부 저작물(퍼블릭 도메인). 시장 예상치(컨센서스)는 상업 자료라 쓰지 않는다.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+import calendar_build as cb
+
+KST = ZoneInfo("Asia/Seoul")
+item = cb.item
+CB = [("ecb", "Europe/Berlin", (14, 15), "EU", "유럽중앙은행 금리 결정", "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"),
+      ("boe", "Europe/London", (12, 0), "GB", "영국 중앙은행 금리 결정", "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates"),
+      ("boj", "Asia/Tokyo", None, "JP", "일본은행 금리 결정", "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm")]
+
+
+def extra_items(fixed: dict) -> list[dict]:
+    out = []
+    # 해외 중앙은행: 발표 시각은 현지 시각으로 두고 서머타임을 계산해 한국 시간으로 바꾼다(일본은행은 시각이 정해져 있지 않다)
+    for key, tz, hm, country, title, src in CB:
+        for x in fixed.get(key, []):
+            d = date.fromisoformat(x)
+            if hm:
+                k = datetime(d.year, d.month, d.day, *hm, tzinfo=ZoneInfo(tz)).astimezone(KST)
+                day, t = k.date().isoformat(), k.strftime("%H:%M")
+            else:
+                day, t = d.isoformat(), "—"
+            out.append(item(day, t, country, "policy", title, 3, src))
+    for x in fixed.get("us_closed", []):
+        out.append(item(x["date"], "—", "US", "market", f"미국 증시 휴장({x['name']})", 1, "https://www.nyse.com/markets/hours-calendars"))
+    # 한국 수출입동향: 산업통상자원부가 매달 1일 09:00에 지난달 치를 낸다(휴일에도 1일)
+    kt = fixed.get("kr_trade")
+    if kt:
+        y, m = map(int, kt["from"].split("-"))
+        while f"{y}-{m:02d}" <= kt["to"]:
+            py, pm = (y, m - 1) if m > 1 else (y - 1, 12)
+            out.append(item(f"{y}-{m:02d}-01", "09:00", "KR", "econ", "한국 수출입동향", 2, "https://www.motie.go.kr/",
+                            period=f"{py}년 {pm}월"))
+            y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+    return out
+
+
+# ── 지표 수치(이전·결과): BLS 공개 API v1 ──
+BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+# 일정 제목 → (계열, 꼴). 물가는 계절조정 지수로 전월비, 원계열 지수로 전년비(BLS 발표와 같은 방식)
+VALUES = {
+    "미국 소비자물가(CPI)": ("pct", "CUSR0000SA0", "CUUR0000SA0"),
+    "미국 생산자물가(PPI)": ("pct", "WPSFD4", "WPUFD4"),
+    "미국 고용보고서(비농업 고용)": ("jobs", "CES0000000001", "LNS14000000"),
+}
+BLS_SERIES = sorted({s for v in VALUES.values() for s in v[1:]})
+
+
+def parse_bls(r: dict) -> dict:
+    out = {}
+    for s in ((r or {}).get("Results") or {}).get("series") or []:
+        d = out.setdefault(s["seriesID"], {})
+        for x in s.get("data") or []:
+            p = x.get("period", "")
+            if p.startswith("M") and p != "M13":
+                try:
+                    d[f"{x['year']}-{p[1:]}"] = float(x["value"])
+                except (ValueError, KeyError):
+                    pass
+    return out
+
+
+def fetch_bls(years: tuple[int, int]) -> dict:
+    """한 번에 여러 계열을 묻는다(v1은 키 없이 하루 25회 — 일정 갱신과 같이 6시간마다)."""
+    import json
+    import urllib.request
+    body = json.dumps({"seriesid": BLS_SERIES, "startyear": str(years[0]), "endyear": str(years[1])}).encode()
+    req = urllib.request.Request(BLS_URL, data=body, headers={"Content-Type": "application/json", "User-Agent": cb.UA})
+    with urllib.request.urlopen(req, timeout=30) as f:
+        r = json.loads(f.read().decode("utf-8"))
+    if r.get("status") != "REQUEST_SUCCEEDED":
+        raise RuntimeError(f"BLS {r.get('status')}: {r.get('message')}")
+    return parse_bls(r)
+
+
+def _ym(period: str) -> str | None:
+    import re
+    m = re.match(r"(\d{4})년 (\d{1,2})월$", period or "")
+    return f"{m.group(1)}-{int(m.group(2)):02d}" if m else None
+
+
+def _shift(ym: str, n: int) -> str:
+    y, m = map(int, ym.split("-"))
+    k = y * 12 + m - 1 + n
+    return f"{k // 12}-{k % 12 + 1:02d}"
+
+
+def _pct(a, b) -> str:
+    return f"{(a / b - 1) * 100:.1f}%"
+
+
+def _people(k: float) -> str:
+    sign = "+" if k > 0 else "-" if k < 0 else ""
+    k = abs(k)
+    return f"{sign}{k / 10:.1f}만 명".replace(".0만", "만") if k >= 10 else f"{sign}{k:.0f}천 명"
+
+
+def _value(kind: str, a: dict, b: dict, ym: str) -> str | None:
+    if kind == "pct":
+        if ym not in a or _shift(ym, -1) not in a:
+            return None
+        s = f"전월비 {_pct(a[ym], a[_shift(ym, -1)])}"
+        if ym in b and _shift(ym, -12) in b:
+            s += f"·전년비 {_pct(b[ym], b[_shift(ym, -12)])}"
+        return s
+    if kind == "jobs":
+        if ym not in a or _shift(ym, -1) not in a:
+            return None
+        s = f"일자리 {_people(a[ym] - a[_shift(ym, -1)])}"
+        return s + (f"·실업률 {b[ym]:.1f}%" if ym in b else "")
+    return None
+
+
+def add_values(items: list[dict], S: dict) -> None:
+    """일정에 이전(prev)·결과(actual)를 붙인다. 대상 달 수치가 아직 없으면 결과는 비운다."""
+    for it in items:
+        v, ym = VALUES.get(it.get("title")), _ym(it.get("period", ""))
+        if not v or not ym:
+            continue
+        kind, a, b = v[0], S.get(v[1], {}), S.get(v[2], {})
+        act, prev = _value(kind, a, b, ym), _value(kind, a, b, _shift(ym, -1))
+        if act:
+            it["actual"] = act
+        if prev:
+            it["prev"] = prev

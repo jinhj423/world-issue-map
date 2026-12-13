@@ -3,7 +3,7 @@ name: 월드펄스 출처 점검(임시)
 on:
   push:
     branches: [claude/project-thread-txyvyv]
-    paths: [.github/workflows/pulse-probe.yml, pulse/collect/probe.py]
+    paths: [.github/workflows/pulse-probe.yml, pulse/collect/probe.py, pulse/collect/econcal.py, pulse/collect/collect.py]
 permissions:
   contents: read
 jobs:

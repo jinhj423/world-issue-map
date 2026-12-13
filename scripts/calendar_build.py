@@ -145,7 +145,8 @@ CENSUS_MAP = [
 
 
 def census() -> list[dict]:
-    body = get(CENSUS_URL)
+    # 목록 화면은 다음 달부터만 보일 때가 있어(2026-12: 12.16 소매판매가 빠짐) 올해 전체 목록 화면도 같이 읽는다
+    body = "\n".join(filter(None, (get(CENSUS_URL), get(CENSUS_URL.replace(".html", f"-{date.today().year}.html")))))
     out = []
     if not body:
         return out

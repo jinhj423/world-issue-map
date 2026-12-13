@@ -625,23 +625,42 @@ def build(st: State, out: Path):
     print("무슨 일(급증 나라):", [(i, [(e[0], e[1], e[2]) for e in cs[i].get("e", [])[:3]]) for i in rank["surge"][:8]])
 
 
+CAL_V = 2  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
+
+
 def calendar(out: Path) -> bool:
     p = out / "calendar.json"
+    old = {}
     if p.exists():
         try:
             old = json.loads(p.read_text("utf-8"))
             age = datetime.now(KST) - datetime.fromisoformat(old["updated"])
-            if age < timedelta(hours=6):
+            if age < timedelta(hours=6) and old.get("v") == CAL_V:
                 return False
         except Exception:  # noqa: BLE001
             pass
     import calendar_build as cb  # 세계 이슈 지도와 같은 공식 일정 수집기, 실적 일정은 뺀다
+    import econcal as EC  # 투자자판 보태기: 해외 중앙은행·미국 휴장·한국 수출입, BLS 이전·결과 수치
     cb.earnings = lambda *a, **k: []
+    more = json.loads((Path(__file__).resolve().parent / "econ_fixed.json").read_text("utf-8"))
+    base = cb.fixed_items
+    cb.fixed_items = lambda fixed: base(fixed) + EC.extra_items(more)
     cal = cb.build()
     cal["items"] = [x for x in cal["items"] if x.get("cat") != "earn"]
-    cal["note"] = "연준·BEA·Census·BLS·한국은행 공개 일정"
+    try:
+        y = datetime.now(KST).year
+        EC.add_values(cal["items"], EC.fetch_bls((y - 1, y)))
+    except Exception as e:  # noqa: BLE001 — 수치를 못 받으면 지난 값을 그대로 둔다
+        print(f"  ! BLS 수치: {e.__class__.__name__}: {e}")
+        keep = {x.get("id"): x for x in old.get("items", [])}
+        for x in cal["items"]:
+            for k in ("prev", "actual"):
+                if k in keep.get(x["id"], {}):
+                    x[k] = keep[x["id"]][k]
+    cal["v"] = CAL_V
+    cal["note"] = "연준·BEA·Census·BLS·한국은행·유럽중앙은행·영국 중앙은행·일본은행·NYSE·산업통상자원부 공개 일정, 수치는 BLS"
     p.write_text(json.dumps(cal, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    print(f"calendar.json: {len(cal['items'])}건")
+    print(f"calendar.json: {len(cal['items'])}건, 수치 {sum('prev' in x or 'actual' in x for x in cal['items'])}건")
     return True
 
 
