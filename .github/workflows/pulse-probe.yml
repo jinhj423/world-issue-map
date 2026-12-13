@@ -1,0 +1,15 @@
+name: 월드펄스 출처 점검(임시)
+on:
+  push:
+    branches: [claude/project-thread-txyvyv]
+    paths: [.github/workflows/pulse-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          curl -s -m 20 "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/upcoming_auctions?page%5Bsize%5D=50&sort=auction_date" | python3 -c "import json,sys;j=json.load(sys.stdin);print(j.get('meta',{}).get('count'));[print({k:r[k] for k in ('security_type','security_term','reopening','offering_amt','announcemt_date','auction_date','issue_date')}) for r in j['data']]"
+          echo "## 약관"; curl -s -m 20 https://fiscaldata.treasury.gov/about-us/ | grep -o -i "[^.>]*public domain[^.<]*" | head -3
