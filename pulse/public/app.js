@@ -470,6 +470,7 @@
       return;
     }
     renderAlert();
+    renderCal();
     renderInv();
     renderLead();
     fitInv();
@@ -611,18 +612,33 @@
     if (ED !== "invest" || !CAL) return;
     const ol = $("#cal-list"), rows = calRows(calAll ? 21 : 14), more = $("#cal-more");
     if (!rows.length) { ol.innerHTML = `<li class="state">앞으로 2주 안에 잡힌 공개 일정이 없습니다.</li>`; more.hidden = true; return; }
+    const linked = {};
+    ((B && B.inv && B.inv.items) || []).forEach((it, i) => (it.cal || []).forEach((id) => { if (!linked[id]) linked[id] = [i, it.t]; }));
     let last = "";
     ol.innerHTML = rows.map((x) => {
       const head = x.date !== last ? `<span class="icd"><b>${dd(x.date)}(${dow(x.date)})</b><i>${dLabel(x.date)}</i></span>` : `<span class="icd"></span>`;
       last = x.date;
       const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
-      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}</span></li>`;
+      const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
+      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}${li}</span></li>`;
     }).join("");
+    renderPast();
     const n3 = calRows(21).length;
     more.hidden = n3 <= calRows(14).length;
     more.textContent = calAll ? "2주만 보기" : `3주 일정 모두 보기 (${n3}건)`;
     more.setAttribute("aria-expanded", calAll);
+  }
+
+  // 지난 7일 발표: 결과 수치가 있는 지표를 먼저, 최근 순 4건
+  function renderPast() {
+    const box = $("#cal-past");
+    if (!box || !CAL) return;
+    const today = kstToday(), shown = new Set(calRows(calAll ? 21 : 14).map((x) => x.id));
+    const xs = (CAL.items || []).filter((x) => x.date < today && x.cat !== "market" && !shown.has(x.id) && (x.actual || x.imp >= 2))
+      .sort((a, b) => (!!b.actual - !!a.actual) || b.date.localeCompare(a.date)).slice(0, 4);
+    box.hidden = !xs.length;
+    box.querySelector("ol").innerHTML = xs.map((x) => `<li><span class="ipd">${dd(x.date)}</span><span class="ipt">${esc(x.title)}${x.period ? ` <small>${esc(x.period)}</small>` : ""}${x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : ""}</span></li>`).join("");
   }
 
   // 시장에 닿는 이슈(AI, brief.json inv): 사실·닿는 분야·번지면/가라앉으면 나올 보도·관련 일정, 첫 나라의 최근 6일 기사 수
@@ -639,13 +655,13 @@
       return;
     }
     const byId = Object.fromEntries(((CAL && CAL.items) || []).map((x) => [x.id, x]));
-    box.innerHTML = xs.map((it) => {
+    box.innerHTML = xs.map((it, i) => {
       const c0 = (it.c || []).find((i) => P.countries[i]), cc = c0 && P.countries[c0];
       const s6 = cc && cc.s ? cc.s.slice(0, -1) : null; // 마지막 날은 아직 다 차지 않았다
       const L = s6 && line(s6, 96, 26, { cls: "isl" });
       const ev = cc && (cc.ra || [])[0];
       const cals = (it.cal || []).map((id) => byId[id]).filter(Boolean);
-      return `<article class="iis">
+      return `<article class="iis" id="iss-${i}">
         <div class="ih"><h3>${(it.c || []).map((i) => (P.meta[i] ? `<a class="nf" href="/c/${i.toLowerCase()}/" title="${esc(name(i))}">${flag(i)}</a>` : "")).join("")}${esc(it.t)}</h3>${L ? `<span class="isp" title="${esc(name(c0))} 최근 6일 기사 수">${L.svg}<small>${ev ? `${esc(evName(ev[0]))} ${fmt(ev[1])}건(${evRatio(ev[2], ev[3])})` : `${esc(name(c0))} 기사, 6일`}</small></span>` : ""}</div>
         <p class="iix">${esc(it.s)}</p>
         <dl class="idl"><dt>닿는 분야</dt><dd>${it.f.map((f) => `<span class="itg">${esc(f)}</span>`).join("")}</dd>

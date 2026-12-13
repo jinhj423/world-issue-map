@@ -116,3 +116,21 @@ class WaitingForValue(unittest.TestCase):
     def test_ignores_items_without_values(self):
         it = [{"date": "2026-12-16", "time": "22:30", "title": "미국 소매판매"}]
         self.assertFalse(EC.waiting(it, self.at("2026-12-16T22:00"), self.at("2026-12-16T23:00")))
+
+
+class CarryPast(unittest.TestCase):
+    """지난 7일 발표는 새 일정에 없어도 남겨 '최근 발표 결과'로 보인다."""
+
+    def test_keeps_recent_past_not_in_new(self):
+        from datetime import date
+        old = [{"id": "a", "date": "2026-12-10", "title": "CPI"}, {"id": "b", "date": "2026-12-04", "title": "옛날"},
+               {"id": "c", "date": "2026-12-12", "title": "겹침"}]
+        new = [{"id": "c", "date": "2026-12-12", "title": "겹침", "x": 1}, {"id": "d", "date": "2026-12-20", "title": "앞"}]
+        got = EC.carry_past(old, new, date(2026, 12, 13))
+        self.assertEqual([x["id"] for x in got], ["a", "c", "d"])
+        self.assertEqual(got[1].get("x"), 1)
+
+    def test_drops_future_from_old(self):
+        from datetime import date
+        got = EC.carry_past([{"id": "z", "date": "2026-12-20", "title": "취소됨"}], [], date(2026, 12, 13))
+        self.assertEqual(got, [])

@@ -635,7 +635,7 @@ def calendar(out: Path) -> bool:
         try:
             old = json.loads(p.read_text("utf-8"))
             built = datetime.fromisoformat(old["updated"])
-            import econcal as EC
+            import econcal as EC  # noqa: F811
             due = EC.waiting(old.get("items", []), built, datetime.now(KST))  # 지표 발표 직후면 결과를 받으러 간다
             if datetime.now(KST) - built < timedelta(hours=6) and old.get("v") == CAL_V and not due:
                 return False
@@ -649,6 +649,7 @@ def calendar(out: Path) -> bool:
     cb.fixed_items = lambda fixed: base(fixed) + EC.extra_items(more)
     cal = cb.build()
     cal["items"] = [x for x in cal["items"] if x.get("cat") != "earn"]
+    cal["items"] = EC.carry_past(old.get("items", []), cal["items"], datetime.now(KST).date())  # 최근 7일 발표 결과를 남긴다
     try:
         y = datetime.now(KST).year
         EC.add_values(cal["items"], EC.fetch_bls((y - 1, y)))

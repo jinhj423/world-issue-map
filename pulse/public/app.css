@@ -821,3 +821,13 @@ a.topic::after { content: " ›"; }
 .imkt .ig1 { white-space: nowrap; }
 .imkt .ik { margin-right: 6px; }
 .iix > .nf { margin-right: 6px; vertical-align: -2px; }
+.ical .ilk { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ical .ilk:hover { color: var(--ink); text-decoration: underline; }
+.ipast { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ipast h3 { font-size: 13px; font-weight: 600; color: var(--ink2); margin: 0 0 6px; }
+.ipast ol { list-style: none; margin: 0; padding: 0; }
+.ipast li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 5px 0; font-size: 13px; }
+.ipast .ipd { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ipast .ipt small { color: var(--muted); font-size: 11px; }
+.ipast .icv { display: block; font-size: 12px; color: var(--ink2); }
+.iis:target { scroll-margin-top: 16px; }
