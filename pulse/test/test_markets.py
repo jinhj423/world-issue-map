@@ -200,3 +200,23 @@ class EcbRate(unittest.TestCase):
     def test_parse_dfr_bad(self):
         self.assertIsNone(M.parse_dfr("KEY,FREQ\n"))
         self.assertIsNone(M.parse_dfr(""))
+
+
+BOE = """DATE,IUDBEDR
+05 Nov 2026,3.75
+06 Nov 2026,3.75
+17 Dec 2026,3.75
+18 Dec 2026,3.5
+19 Dec 2026,3.5
+"""
+
+
+class BoeRate(unittest.TestCase):
+    """영국 기준금리(Bank Rate, 영란은행 데이터베이스 IUDBEDR — Open Government Licence v3.0)."""
+
+    def test_parse_boe(self):
+        self.assertEqual(M.parse_boe(BOE), {"d": "2026-12-19", "v": 3.5, "chg": -0.25, "cd": "2026-12-18"})
+
+    def test_parse_boe_bad(self):
+        self.assertIsNone(M.parse_boe("<html>error</html>"))
+        self.assertIsNone(M.parse_boe("DATE,IUDBEDR\n"))

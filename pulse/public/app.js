@@ -728,6 +728,7 @@
     let v = "";
     if (/FOMC 금리 결정/.test(x.title) && m.fed) v = `${m.fed.lo.toFixed(2)}~${m.fed.hi.toFixed(2)}%`;
     else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) v = `예금금리 ${m.ecb.v.toFixed(2)}%`;
+    else if (/영국 중앙은행 금리 결정/.test(x.title) && m.boe) v = `${m.boe.v.toFixed(2)}%`;
     else if (/한국은행.*기준금리/.test(x.title) && m.kr && m.kr.rate) v = `${m.kr.rate.v.toFixed(2)}%`;
     return v ? `<span class="icv">지금 ${v}</span>` : "";
   }
@@ -738,6 +739,7 @@
     let r = null, win = 0, lab = "";
     if (/FOMC 금리 결정/.test(x.title) && m.fed) { r = m.fed; win = 2; lab = `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`; }
     else if (/유럽중앙은행 금리 결정/.test(x.title) && m.ecb) { r = m.ecb; win = 8; lab = `예금금리 ${r.v.toFixed(2)}%`; }
+    else if (/영국 중앙은행 금리 결정/.test(x.title) && m.boe) { r = m.boe; win = 1; lab = `${r.v.toFixed(2)}%`; } // 영국은 결정 당일 적용
     if (!r) return "";
     if (r.cd && gap(r.cd, x.date) >= 0 && gap(r.cd, x.date) <= win) return `<span class="icv"><b>결과</b> ${r.chg > 0 ? "인상" : "인하"} ${Math.abs(r.chg).toFixed(2)}%p → <b>${lab}</b><small class="${r.chg > 0 ? "up" : "down"}">${r.chg > 0 ? "▲" : "▼"}</small></span>`;
     if (gap(r.d, x.date) > win) return `<span class="icv"><b>결과</b> 동결 ${lab}</span>`;
