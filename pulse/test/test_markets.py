@@ -41,3 +41,41 @@ class Parse(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def ecos(rows):
+    import json
+    return json.dumps({"StatisticSearch": {"list_total_count": len(rows), "row": [
+        {"STAT_CODE": "X", "ITEM_CODE1": "0", "UNIT_NAME": "u", "TIME": t, "DATA_VALUE": v} for t, v in rows]}})
+
+
+class Ecos(unittest.TestCase):
+    def test_parse_rows_in_time_order(self):
+        self.assertEqual(M.parse_ecos(ecos([("20261202", "1335.1"), ("20261201", "1333.7")])),
+                         [("20261201", 1333.7), ("20261202", 1335.1)])
+
+    def test_parse_error_or_empty(self):
+        self.assertEqual(M.parse_ecos('{"RESULT":{"CODE":"INFO-200","MESSAGE":"해당하는 데이터가 없습니다."}}'), [])
+        self.assertEqual(M.parse_ecos('{"StatisticSearch":{"row":[{"TIME":"202601","DATA_VALUE":""}]}}'), [])
+
+    def test_parse_raises_on_key_error(self):
+        with self.assertRaises(ValueError):
+            M.parse_ecos('{"RESULT":{"CODE":"INFO-100","MESSAGE":"인증키가 유효하지 않습니다."}}')
+
+    def test_build_kr(self):
+        fx = [("20261210", 1340.0), ("20261211", 1338.5)]
+        rate = [("202610", 2.5), ("202611", 2.5), ("202612", 2.25)]
+        cpi = [(f"2025{m:02d}", 100 + m) for m in range(1, 13)] + [("202601", 103.0), ("202602", 104.0)]
+        k = M.build_kr(fx, rate, cpi)
+        self.assertEqual(k["fx"], {"d": "2026-12-11", "v": 1338.5, "p": 1340.0})
+        self.assertEqual(k["rate"], {"d": "2026-12", "v": 2.25, "p": 2.5})
+        # 2026-02 104 / 2025-02 102 = +1.96%, 2026-01 103 / 2025-01 101 = +1.98%
+        self.assertEqual(k["cpi"], {"d": "2026-02", "yoy": 1.96, "p": 1.98})
+
+    def test_build_kr_partial(self):
+        self.assertEqual(M.build_kr([], [], []), {})
+        k = M.build_kr([("20261211", 1338.5)], [], [("202602", 104.0)])
+        self.assertEqual(k, {"fx": {"d": "2026-12-11", "v": 1338.5, "p": None}})
+
+    def test_fetch_kr_without_key_does_nothing(self):
+        self.assertEqual(M.fetch_kr("", M.date(2026, 12, 13)), {})

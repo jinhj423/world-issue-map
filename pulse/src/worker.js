@@ -517,6 +517,7 @@ function aboutPage(req, env) {
 <li><span>지표 이전·결과 수치</span><a href="https://www.bls.gov/developers/">미 노동통계국(BLS) 공개 API</a></li>
 <li><span>미 국채 2년·10년 금리</span><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates">미 재무부 Daily Treasury Par Yield Curve</a></li>
 <li><span>유로 기준 환율(달러·엔·원)</span><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">출처: ECB 통계(ECB 값 그대로, 교차 계산 없음)</a></li>
+<li><span>원/달러·한국 기준금리·소비자물가</span><a href="https://ecos.bok.or.kr/">한국은행 ECOS(공공데이터). 소비자물가는 통계청 작성, 전년 대비는 지수로 계산</a></li>
 <li><span>지도</span><span class="v">Natural Earth(퍼블릭 도메인), world-atlas</span></li>
 <li><span>국기 그림</span><a href="https://github.com/lipis/flag-icons">flag-icons(MIT)</a></li>
 </ul>

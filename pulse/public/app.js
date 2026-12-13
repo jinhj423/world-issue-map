@@ -572,7 +572,7 @@
   }
   function renderMkt(m) {
     const el = $("#imkt");
-    if (!el || !m || (!m.ust && !m.fx)) return;
+    if (!el || !m || (!m.ust && !m.fx && !m.kr)) return;
     const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
     const out = [];
     const g = (...xs) => xs.map((x) => `<span class="ig1">${x}</span>`).join("");
@@ -584,6 +584,18 @@
       const f = m.fx, r = f.r, p = f.p || {};
       const n = (v, dp) => v.toLocaleString("ko-KR", { minimumFractionDigits: dp, maximumFractionDigits: dp });
       out.push(g(`<span class="ik">1유로</span><b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)}`, `<b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)}`, `<b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)}`, `<small class="id">${md(f.d)} · 출처: ECB 통계</small>`));
+    }
+    const k = m.kr || {};
+    if (k.fx || k.rate || k.cpi) {
+      // 한국은행 ECOS(공공데이터, 출처 표기). 물가 전년 대비는 지수로 계산한 값이라 '계산'으로 밝힌다.
+      const xs = [`<span class="ik">한국</span>`];
+      const src = [];
+      if (k.fx) { xs[0] += `원/달러 <b>${k.fx.v.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>원${mv(k.fx.v, k.fx.p, 1)}`; src.push(md(k.fx.d)); }
+      if (k.rate) xs.push(`기준금리 <b>${k.rate.v.toFixed(2)}%</b>${k.rate.p != null && k.rate.p !== k.rate.v ? mv(k.rate.v, k.rate.p, 2) : ""}`);
+      if (k.cpi) xs.push(`소비자물가 <b>${k.cpi.yoy > 0 ? "+" : ""}${k.cpi.yoy.toFixed(1)}%</b><small class="id">전년 대비 ${+k.cpi.d.slice(5)}월</small>`);
+      if (xs[0] === `<span class="ik">한국</span>`) xs[1] = xs[0] + xs[1], xs.shift();
+      xs.push(`<small class="id">${src.length ? src[0] + " · " : ""}한국은행 ECOS${k.cpi ? " · 물가 통계청(전년 대비 계산)" : ""}</small>`);
+      out.push(g(...xs));
     }
     el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("");
     el.hidden = false;

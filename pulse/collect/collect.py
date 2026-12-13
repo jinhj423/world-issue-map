@@ -20,6 +20,7 @@ import html
 import io
 import json
 import math
+import os
 import re
 import statistics
 import sys
@@ -677,11 +678,18 @@ def markets(out: Path) -> bool:
     if p.exists():
         try:
             old = json.loads(p.read_text("utf-8"))
-            if datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6):
+            fresh = datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6)
+            new_key = os.environ.get("ECOS_API_KEY") and "kr" not in old  # 키를 막 넣었으면 기다리지 않고 받는다
+            if fresh and not new_key:
                 return False
         except Exception:  # noqa: BLE001
             pass
-    m = MK.fetch(datetime.now(KST).date())
+    today = datetime.now(KST).date()
+    m = MK.fetch(today)
+    kr = MK.fetch_kr(os.environ.get("ECOS_API_KEY", "").strip(), today)
+    kr = {**old.get("kr", {}), **kr}  # 받지 못한 한국 지표는 지난 값
+    if kr:
+        m["kr"] = kr
     for k in ("ust", "fx"):
         if k not in m and k in old:
             m[k] = old[k]

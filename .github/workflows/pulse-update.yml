@@ -36,6 +36,8 @@ jobs:
           fi
           ls -la pulse-out
       - name: 수집
+        env:
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
         run: python3 pulse/collect/collect.py pulse-out --budget=300 --themes
       - name: 위키백과 문장 한국어로 옮기기 (Claude 구독 열쇠가 있을 때만)
         if: env.HAS_CLAUDE == 'true'
