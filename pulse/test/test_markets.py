@@ -108,3 +108,27 @@ class History(unittest.TestCase):
         self.assertEqual(len(k["cpi"]["h"]), 13)
         self.assertEqual(k["cpi"]["h"][-1][0], "2026-11")
         self.assertEqual(k["cpi"]["h"][-1][1], k["cpi"]["yoy"])
+
+
+CURVE = """<feed>""" + "".join(f"""<entry><content type="application/xml"><m:properties>
+<d:NEW_DATE m:type="Edm.DateTime">2026-11-{d:02d}T00:00:00</d:NEW_DATE><d:BC_3MONTH m:type="Edm.Double">4.{d:02d}</d:BC_3MONTH>
+<d:BC_2YEAR m:type="Edm.Double">3.9</d:BC_2YEAR><d:BC_5YEAR m:type="Edm.Double">4.0</d:BC_5YEAR>
+<d:BC_10YEAR m:type="Edm.Double">4.2</d:BC_10YEAR><d:BC_30YEAR m:type="Edm.Double">4.6</d:BC_30YEAR></m:properties></content></entry>""" for d in range(1, 29)) + "</feed>"
+
+
+class Curve(unittest.TestCase):
+    """수익률 곡선(3개월·2년·5년·10년·30년): 가장 최근 날과 약 한 달(21영업일) 전."""
+
+    def test_parse_curve(self):
+        c = M.parse_curve(CURVE)
+        self.assertEqual(c[-1], ("2026-11-28", [4.28, 3.9, 4.0, 4.2, 4.6]))
+        self.assertEqual(len(c), 28)
+
+    def test_curve_today_and_month_ago(self):
+        cv = M.curve_pair(M.parse_curve(CURVE))
+        self.assertEqual(cv, {"d": "2026-11-28", "v": [4.28, 3.9, 4.0, 4.2, 4.6], "pd": "2026-11-07", "pv": [4.07, 3.9, 4.0, 4.2, 4.6]})
+
+    def test_curve_missing_tenor_is_skipped(self):
+        bad = CURVE.replace('<d:BC_30YEAR m:type="Edm.Double">4.6</d:BC_30YEAR>', "", 1)
+        self.assertEqual(len(M.parse_curve(bad)), 27)
+        self.assertIsNone(M.curve_pair([]))

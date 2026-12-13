@@ -617,6 +617,14 @@
       const ch = Math.abs(d) < 10 ** -dp / 2 ? `<small class="flat">변화 없음</small>` : `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(dp)}${unit === "%" ? "%p" : unit}</small>`;
       rows.push(`<figure class="imf"><figcaption><span>${name}</span><b>${b.toFixed(dp)}${unit}</b>${ch}</figcaption>${spark(v, 160, 34)}<small class="imr">${md(h[0][0])}~${md(h[h.length - 1][0])} · 최저 ${Math.min(...v).toFixed(dp)} · 최고 ${Math.max(...v).toFixed(dp)} · ${src}</small></figure>`);
     };
+    const cv = m.ust && m.ust.curve;
+    if (cv && cv.v && cv.pv) {
+      // 수익률 곡선: 만기별 금리를 같은 축에 — 지금(실선)과 약 한 달 전(점선)
+      const L = ["3개월", "2년", "5년", "10년", "30년"], all = cv.v.concat(cv.pv), lo = Math.min(...all), hi = Math.max(...all), r = hi - lo || 1, W = 160, H = 34;
+      const pth = (vs) => vs.map((v, i) => `${i ? "L" : "M"}${((i / (vs.length - 1)) * W).toFixed(1)},${(H - 2 - ((v - lo) / r) * (H - 4)).toFixed(1)}`).join("");
+      const inv = cv.v[1] > cv.v[3];
+      rows.push(`<figure class="imf"><figcaption><span>미 국채 곡선</span><b>${inv ? "2년>10년" : `${(cv.v[3] - cv.v[0]).toFixed(2)}%p`}</b><small class="flat">${inv ? "역전" : "10년−3개월"}</small></figcaption><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="pv" d="${pth(cv.pv)}"/><path d="${pth(cv.v)}"/></svg><small class="imr">${L.map((l, i) => `${l} ${cv.v[i].toFixed(2)}`).join(" · ")} · 점선은 ${md(cv.pd)} · 미 재무부</small></figure>`);
+    }
     if (m.ust && m.ust.h) {
       add("미 국채 10년", m.ust.h.map((x) => [x[0], x[2]]), 2, "%", "미 재무부");
       add("10년−2년 금리차", m.ust.h.map((x) => [x[0], +(x[2] - x[1]).toFixed(2)]), 2, "%", "미 재무부 값으로 계산");
