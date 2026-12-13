@@ -471,6 +471,7 @@
     }
     renderAlert();
     renderInv();
+    renderLead();
     fitInv();
     renderBrief();
     renderKorea();
@@ -560,6 +561,36 @@
     // 어제 나온 결과는 하루 더 남겨 둔다
     return ((CAL && CAL.items) || []).filter((x) => (x.date >= today && x.date <= end) || (x.date === y && x.actual));
   }
+  // 공식 지표 한 줄: 미 재무부 국채 금리, ECB 기준 환율(ECB 값 그대로, 교차 계산 없음)
+  function mv(a, b, dp) {
+    if (b == null) return "";
+    const d = a - b;
+    if (Math.abs(d) < 10 ** -dp / 2) return `<small class="flat">0</small>`;
+    return `<small class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(dp)}</small>`;
+  }
+  function renderMkt(m) {
+    const el = $("#imkt");
+    if (!el || !m || (!m.ust && !m.fx)) return;
+    const md = (d) => `${+d.slice(5, 7)}.${+d.slice(8, 10)}`;
+    const out = [];
+    if (m.ust) {
+      const u = m.ust;
+      out.push(`<span class="ik">미 국채</span> 2년 <b>${u.y2.toFixed(2)}%</b>${mv(u.y2, u.p2, 2)} · 10년 <b>${u.y10.toFixed(2)}%</b>${mv(u.y10, u.p10, 2)} · 10년−2년 <b>${(u.y10 - u.y2).toFixed(2)}%p</b> <small class="id">${md(u.d)} · 미 재무부</small>`);
+    }
+    if (m.fx) {
+      const f = m.fx, r = f.r, p = f.p || {};
+      const n = (v, dp) => v.toLocaleString("ko-KR", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+      out.push(`<span class="ik">1유로</span> <b>${n(r.USD, 4)}</b>달러${mv(r.USD, p.USD, 4)} · <b>${n(r.JPY, 2)}</b>엔${mv(r.JPY, p.JPY, 2)} · <b>${n(r.KRW, 2)}</b>원${mv(r.KRW, p.KRW, 2)} <small class="id">${md(f.d)} · 출처: ECB 통계</small>`);
+    }
+    el.innerHTML = out.map((x) => `<span class="ims">${x}</span>`).join("");
+    el.hidden = false;
+  }
+  async function loadMkt() {
+    if (ED !== "invest") return;
+    try { renderMkt(await getJSON("/data/markets.json")); } catch (e) { /* 지표 줄은 없어도 화면은 그대로 */ }
+    fitInv();
+  }
+
   async function loadCal() {
     if (ED !== "invest") return;
     try {
@@ -585,7 +616,7 @@
       last = x.date;
       const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
-      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}</span></li>`;
+      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}</span></li>`;
     }).join("");
     const n3 = calRows(21).length;
     more.hidden = n3 <= calRows(14).length;
@@ -635,7 +666,9 @@
     const a = !mv ? "" : mv[1] >= 1.05 ? `시장 분야 중 <b>${esc(P.cats[mv[0]])}</b> 기사가 어제보다 <b class="up">${mv[1].toFixed(1)}배</b>로 가장 크게 늘었고`
       : "시장 분야 기사는 모두 어제보다 줄었고";
     const b = wk.length ? `7일 안에 <b>${wk.slice(0, 3).map((x) => esc(x.title)).join("·")}</b>${wk.length > 3 ? ` 등 ${wk.length}건` : ""}이 있습니다.` : "7일 안에 잡힌 중요 일정은 없습니다.";
-    $("#ilead").innerHTML = `${a ? `${a}, ` : ""}${b}`;
+    const iv = (B && B.inv && B.inv.items) || [];
+    const c = iv.length ? `시장에 닿는 이슈는 <b>${esc(iv[0].t)}</b>${iv.length > 1 ? ` 등 ${iv.length}개` : ""}이고, ` : "";
+    $("#ilead").innerHTML = `${c}${a ? `${a}, ` : ""}${b}`;
   }
   // 세 칸 바닥 맞추기: 이슈 칸 높이에 맞춰 일정은 그 안에 들어가는 만큼만 보인다(나머지는 '모두 보기')
   function fitInv() {
@@ -818,6 +851,7 @@
     loadNews();
     loadBrief();
     loadCal();
+    loadMkt();
     if (!paths) await drawMap();
   }
   start();

@@ -810,3 +810,11 @@ a.topic::after { content: " ›"; }
   .icol + .icol { border-top: 1px solid var(--ink); margin-top: 20px; }
   .isp { min-width: 0; max-width: 42%; } .isp svg { width: 72px; } .isp small { white-space: normal; font-size: 11px; }
 }
+.icn a { color: inherit; text-decoration: none; }
+.icn a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.imkt { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.imkt .ik { color: var(--muted); margin-right: 4px; }
+.imkt b { color: var(--ink); font-weight: 600; }
+.imkt small { font-size: 11px; margin-left: 2px; }
+.imkt small.up { color: var(--up); } .imkt small.down { color: var(--down); } .imkt small.flat, .imkt .id { color: var(--muted); }
+.imkt .id { margin-left: 6px; }

@@ -664,6 +664,30 @@ def calendar(out: Path) -> bool:
     return True
 
 
+def markets(out: Path) -> bool:
+    """투자자판 공식 지표 한 줄(미 국채 금리·ECB 기준 환율). 6시간마다, 받지 못한 쪽은 지난 값을 둔다."""
+    import markets as MK
+    p = out / "markets.json"
+    old = {}
+    if p.exists():
+        try:
+            old = json.loads(p.read_text("utf-8"))
+            if datetime.now(KST) - datetime.fromisoformat(old["updated"]) < timedelta(hours=6):
+                return False
+        except Exception:  # noqa: BLE001
+            pass
+    m = MK.fetch(datetime.now(KST).date())
+    for k in ("ust", "fx"):
+        if k not in m and k in old:
+            m[k] = old[k]
+    if not m:
+        return False
+    m["updated"] = datetime.now(KST).isoformat(timespec="seconds")
+    p.write_text(json.dumps(m, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    print("markets.json:", {k: v.get("d") for k, v in m.items() if isinstance(v, dict)})
+    return True
+
+
 def news(out: Path) -> bool:
     """위키백과 최근 7일(UTC) 주요 사건을 news.json으로. 오늘·어제와 저장본이 없는 날만 받고, 그 전 날과 받지 못한 날은
     지난 값을 그대로 둔다. 내용이 같으면 쓰지 않는다."""
@@ -752,6 +776,10 @@ def main():
         changed = calendar(out) or changed
     except Exception as e:  # noqa: BLE001
         print(f"  ! 경제 일정: {e.__class__.__name__}: {e}")
+    try:
+        changed = markets(out) or changed
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 금리·환율: {e.__class__.__name__}: {e}")
     try:
         changed = news(out) or changed
     except Exception as e:  # noqa: BLE001
