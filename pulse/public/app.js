@@ -621,7 +621,7 @@
       const num = x.actual ? `<span class="icv"><b>결과</b> ${esc(x.actual)}${x.prev ? ` · 이전 ${esc(x.prev)}` : ""}</span>` : x.prev ? `<span class="icv">이전 ${esc(x.prev)}</span>` : "";
       const per = x.period ? ` <small>${esc(x.period)}</small>` : "";
       const li = linked[x.id] ? `<a class="ilk" href="#iss-${linked[x.id][0]}">관련 이슈 · ${esc(linked[x.id][1])}</a>` : "";
-      return `<li class="${x.cat === "market" ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}${li}</span></li>`;
+      return `<li class="${x.cat === "market" || x.imp <= 1 ? "off" : ""}${x.imp >= 3 ? " hi" : ""}" id="cal-${esc(x.id)}">${head}<span class="ict"><span class="icn">${x.imp >= 3 ? `<span class="idot" aria-label="중요"></span>` : ""}${/^https?:\/\//.test(x.src || "") ? `<a href="${esc(x.src)}" target="_blank" rel="noopener" title="공식 일정 보기">${esc(x.title)}</a>` : esc(x.title)}${per}</span><span class="icm">${esc(CTRY[x.country] || x.country)}${x.time && x.time !== "—" ? ` · ${esc(x.time)}` : ""}</span>${num}${li}</span></li>`;
     }).join("");
     renderPast();
     const n3 = calRows(21).length;
