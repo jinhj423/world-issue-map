@@ -215,7 +215,7 @@
     if (ED === "invest") {
       const nb = nextBig()[0], mv = mktMove()[0], al = (P.rank.alert || []).length;
       $("#kpis").innerHTML = [
-        cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title.replace(/^미국 /, "미국 "))} <small>${untilText(nb) || dLabel(nb.date)}</small></a>` : `<span class="kv">${CAL ? "3주 안에 없음" : "받는 중"}</span>`),
+        cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title.replace(/^미국 /, "미국 "))} <small>${untilText(nb) || `${dLabel(nb.date)}${/^\d{2}:\d{2}$/.test(nb.time || "") ? ` · ${nb.time}` : ""}`}</small></a>` : `<span class="kv">${CAL ? "3주 안에 없음" : "받는 중"}</span>`),
         cell(CFG.topT, top ? who(top, ` <small>${fmt(P.countries[top][CFG.n])}건</small>`) : `<span class="kv">없음</span>`),
         !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
           : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(P.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
