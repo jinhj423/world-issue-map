@@ -1,0 +1,15 @@
+name: 월드펄스 출처 점검(임시)
+# 투자자 화면 작업용 임시 점검: 새 공개 자료 출처가 GitHub Actions에서 열리는지 확인한다. PR 머지 전에 지운다.
+on:
+  push:
+    branches: [claude/project-thread-txyvyv]
+    paths: [.github/workflows/pulse-probe.yml, pulse/collect/probe.py]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 pulse/collect/probe.py
