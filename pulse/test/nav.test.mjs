@@ -15,8 +15,8 @@ const body = (html) => html.slice(html.indexOf("<body"));
 
 beforeEach(() => mockFetch());
 
-test("머리 탭: 홈과 다른 페이지가 같은 다섯 칸(일반·투자자·모든 나라·분야별·날짜별)", async () => {
-  const want = [["/", "일반"], ["/invest/", "투자자"], ["/c/", "모든 나라"], ["/t/", "분야별"], ["/d/", "날짜별"]];
+test("머리 탭: 홈과 다른 페이지가 같은 여섯 칸(일반·투자자·모든 나라·분야별·날짜별·주간)", async () => {
+  const want = [["/", "일반"], ["/invest/", "투자자"], ["/c/", "모든 나라"], ["/t/", "분야별"], ["/d/", "날짜별"], ["/w/", "주간"]];
   assert.deepEqual(links(home), want);
   assert.deepEqual(links(await get("/c/kr/")), want);
 });

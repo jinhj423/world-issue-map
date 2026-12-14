@@ -117,3 +117,12 @@ test("방문 집계: 토큰을 넣을 때만 비콘과 방침 항목이 생긴�
   assert.match(pv, /쿠키/);
   assert.ok(!/방문 통계 도구를 쓰지 않습니다/.test(pv));
 });
+
+test("주간 리포트는 머리 탭에서 바로 찾는다(바닥글에만 있으면 숨어 보임, 2026-12-14)", async () => {
+  const hd = (h) => h.slice(h.indexOf('<nav class="tabs"'), h.indexOf("</nav>", h.indexOf('<nav class="tabs"')));
+  for (const u of ["/c/kr/", "/d/", "/w/"]) assert.match(hd(await get(u)), /<a href="\/w\/" title="주간 리포트"[^>]*>주간<\/a>/, u);
+  assert.match(hd(await get("/w/")), /href="\/w\/" title="주간 리포트" aria-current="page"/);
+  assert.match(hd(await get("/w/2026-11-30/")), /href="\/w\/" title="주간 리포트" aria-current="page"/);
+  const idx = await (await import("node:fs")).promises.readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(hd(idx), /<a href="\/w\/" title="주간 리포트">주간<\/a>/);
+});
