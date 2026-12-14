@@ -640,7 +640,7 @@ async function weekPage(req, env, start) {
   ${sts ? `<h2 class="subh gap">이 주 이어진 이슈</h2><ul class="plain wr-s">${sts}</ul>` : ""}
   ${dl ? `<h2 class="subh gap">날짜별 브리핑</h2><p class="wr-d">${dl}</p>` : ""}
   <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${mdRange(prev.start, prev.end)}</a>` : "<span></span>"}<a href="/w/">모든 주</a>${next ? `<a rel="next" href="/w/${next.start}/">${mdRange(next.start, next.end)} →</a>` : "<span></span>"}</nav>
-  <p class="note">제목·흐름·큰 이슈는 Claude(AI)가 이 주의 날짜별 AI 브리핑과 보도 통계, 위키백과 사건을 읽고 새로 쓴 글이라 틀릴 수 있습니다. 기사 수는 GDELT 전 세계 기사(한국 날짜 월~일)이고, 지난주 대비는 하루 평균끼리 비교했습니다. 투자 권유가 아닙니다.${w.days < 7 ? ` 이 주는 기록이 있는 ${w.days}일만 반영했습니다.` : ""} <a href="/about/">세는 방법과 출처</a></p>
+  <p class="note">제목·흐름·큰 이슈는 Claude(AI)가 이 주의 날짜별 AI 브리핑과 보도 통계, 위키백과 사건을 읽고 새로 쓴 글이라 틀릴 수 있습니다. 기사 수는 GDELT 전 세계 기사(한국 날짜 월~일)이고, 지난주 대비는 하루 평균끼리 비교했습니다. 투자 권유가 아닙니다.${w.days < 7 ? ` 이 주는 기록이 있는 ${w.days}일만 반영했습니다.` : ""}${w.bf ? ` 이 주는 날마다 기록하기 전이라 ${md(w.bf)}에 GDELT 원자료와 위키백과를 다시 받아 같은 방법으로 정리했습니다(날짜별 브리핑은 남기지 않았습니다).` : ""} <a href="/about/">세는 방법과 출처</a></p>
 </article>`;
   return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), { ...pageNode(origin, path, "WebPage", title, desc, w.at), datePublished: w.at || w.end }] });
 }

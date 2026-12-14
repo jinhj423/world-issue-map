@@ -146,6 +146,55 @@ def _md(d: str) -> str:
     return f"{int(d[5:7])}월 {int(d[8:10])}일"
 
 
+def make_week(wk: str, dj: dict, counts: dict, stories: dict, hist: dict, names: dict, now: datetime, ask=None) -> dict | None:
+    """한 주(wk = 월요일 날짜)의 리포트 항목. AI 답이 쓸 만하지 않으면 None. backfill.py도 지난 주를 쓸 때 부른다."""
+    ask = ask or TR.ask
+    st = stats(wk, counts, dj, stories)
+    dates = st["dates"]
+    hd = hist.get("days") or {}
+    top_isos = [x[0] for x in st["top"]]
+    payload = {
+        "기간": f"{_md(dates[0])}~{_md(dates[-1])}",
+        "날짜별 AI 세계 브리핑": {d: [it.get("t") for it in (dj["days"].get(d) or {}).get("items", [])] for d in dates if d in dj.get("days", {})},
+        "많이 다룬 나라(코드, 이름, 주간 기사 수, 지난주 대비 하루 평균 배수)": [[iso, names.get(iso, iso), n, p] for iso, n, p in st["top"]],
+        "평소보다 크게 늘었던 나라(코드, 이름, 늘어난 날 수, 최대 배수)": [[iso, names.get(iso, iso), k, r] for iso, k, r in st["surge"]],
+        "이어진 이슈(위키백과, 이름과 그 주 사건 줄)": [{"이름": name, "사건": [it.get("t") for it in (stories["s"][k]["i"]) if it.get("d") in dates][:4]}
+                                         for k, name, _ in st["stories"]],
+        "주요 나라 날짜별 AI 요약": {names.get(iso, iso): {d: (hd.get(d) or {}).get(iso, {}).get("s") for d in dates if (hd.get(d) or {}).get(iso)}
+                              for iso in top_isos[:12]},
+    }
+    rep = None
+    try:
+        rep = clean_report(ask(PROMPT_WEEK, payload), names)
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! 주간 리포트: {e.__class__.__name__}: {e}")
+    if not rep:
+        return None
+    # 나라별 지난주 흐름: 그 주 기사 수 상위 + 늘 보는 나라 중 날짜별 요약이 3일 이상인 곳
+    week_n = {iso: n for iso, n, _ in st["top"]}
+    cd = counts.get("days") or {}
+    tot = defaultdict(int)
+    for d in dates:
+        for iso, n in (cd.get(d) or {}).items():
+            tot[iso] += n
+    cand = list(dict.fromkeys([i for i in ALWAYS] + [i for i, _ in sorted(tot.items(), key=lambda x: -x[1])][:CW_TOP] + list(week_n)))
+    cw_in = {}
+    for iso in cand:
+        xs = {d: {"요약": (hd.get(d) or {})[iso].get("s"), "핵심어": (hd.get(d) or {})[iso].get("k", [])} for d in dates if iso in (hd.get(d) or {})}
+        if len(xs) >= 3:
+            cw_in[iso] = {"나라": names.get(iso, iso), "날짜별": xs}
+    cw = {}
+    isos = list(cw_in)
+    for i in range(0, len(isos), CW_CHUNK):
+        part = isos[i:i + CW_CHUNK]
+        try:
+            cw.update(clean_cw(ask(PROMPT_CW, {k: cw_in[k] for k in part}), part))
+        except Exception as e:  # noqa: BLE001 — 나라 문단이 안 돼도 리포트는 낸다
+            print(f"  ! 나라별 지난주 흐름 묶음 {i // CW_CHUNK + 1}: {e.__class__.__name__}: {e}")
+    return {"start": wk, "end": dates[-1], "at": now.isoformat(timespec="minutes"),
+            "days": sum(1 for d in dates if d in (dj.get("days") or {})), **rep, "stats": st, "cw": cw}
+
+
 def main():
     out = Path(sys.argv[1])
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
@@ -171,58 +220,18 @@ def main():
     counts, stories, hist, pulse = load("counts.json", {}), load("stories.json", {}), load("hist.json", {}), load("pulse.json", {})
     meta = pulse.get("meta") or {}
     names = {iso: m.get("ko") or iso for iso, m in meta.items()}
-    st = stats(wk, counts, dj, stories)
-    dates = st["dates"]
-    hd = hist.get("days") or {}
-    top_isos = [x[0] for x in st["top"]]
-    payload = {
-        "기간": f"{_md(dates[0])}~{_md(dates[-1])}",
-        "날짜별 AI 세계 브리핑": {d: [it.get("t") for it in (dj["days"].get(d) or {}).get("items", [])] for d in dates if d in dj.get("days", {})},
-        "많이 다룬 나라(코드, 이름, 주간 기사 수, 지난주 대비 하루 평균 배수)": [[iso, names.get(iso, iso), n, p] for iso, n, p in st["top"]],
-        "평소보다 크게 늘었던 나라(코드, 이름, 늘어난 날 수, 최대 배수)": [[iso, names.get(iso, iso), k, r] for iso, k, r in st["surge"]],
-        "이어진 이슈(위키백과, 이름과 그 주 사건 줄)": [{"이름": name, "사건": [it.get("t") for it in (stories["s"][k]["i"]) if it.get("d") in dates][:4]}
-                                         for k, name, _ in st["stories"]],
-        "주요 나라 날짜별 AI 요약": {names.get(iso, iso): {d: (hd.get(d) or {}).get(iso, {}).get("s") for d in dates if (hd.get(d) or {}).get(iso)}
-                              for iso in top_isos[:12]},
-    }
-    rep = None
-    try:
-        rep = clean_report(TR.ask(PROMPT_WEEK, payload), names)
-    except Exception as e:  # noqa: BLE001
-        print(f"  ! 주간 리포트: {e.__class__.__name__}: {e}")
-    if not rep:
+    entry = make_week(wk, dj, counts, stories, hist, names, now)
+    if not entry:
         print(f"  ! 주간 리포트 {wk}: 쓸 만한 답이 없음(1시간 뒤 다시)")
         wp.write_text(json.dumps(weekly, ensure_ascii=False, separators=(",", ":")), "utf-8")
         (out / ".changed").write_text("1")
         return
-    # 나라별 지난주 흐름: 그 주 기사 수 상위 + 늘 보는 나라 중 날짜별 요약이 3일 이상인 곳
-    week_n = {iso: n for iso, n, _ in st["top"]}
-    cd = counts.get("days") or {}
-    tot = defaultdict(int)
-    for d in dates:
-        for iso, n in (cd.get(d) or {}).items():
-            tot[iso] += n
-    cand = list(dict.fromkeys([i for i in ALWAYS] + [i for i, _ in sorted(tot.items(), key=lambda x: -x[1])][:CW_TOP] + list(week_n)))
-    cw_in = {}
-    for iso in cand:
-        xs = {d: {"요약": (hd.get(d) or {})[iso].get("s"), "핵심어": (hd.get(d) or {})[iso].get("k", [])} for d in dates if iso in (hd.get(d) or {})}
-        if len(xs) >= 3:
-            cw_in[iso] = {"나라": names.get(iso, iso), "날짜별": xs}
-    cw = {}
-    isos = list(cw_in)
-    for i in range(0, len(isos), CW_CHUNK):
-        part = isos[i:i + CW_CHUNK]
-        try:
-            cw.update(clean_cw(TR.ask(PROMPT_CW, {k: cw_in[k] for k in part}), part))
-        except Exception as e:  # noqa: BLE001 — 나라 문단이 안 돼도 리포트는 낸다
-            print(f"  ! 나라별 지난주 흐름 묶음 {i // CW_CHUNK + 1}: {e.__class__.__name__}: {e}")
-    weekly.setdefault("weeks", {})[wk] = {"start": wk, "end": dates[-1], "at": now.isoformat(timespec="minutes"),
-                                          "days": sum(1 for d in dates if d in (dj.get("days") or {})), **rep, "stats": st, "cw": cw}
+    weekly.setdefault("weeks", {})[wk] = entry
     weekly["weeks"] = {k: weekly["weeks"][k] for k in sorted(weekly["weeks"])[-KEEP_WEEKS:]}
     weekly["try"] = {}
     wp.write_text(json.dumps(weekly, ensure_ascii=False, separators=(",", ":")), "utf-8")
     (out / ".changed").write_text("1")
-    print(f"weekly.json: {wk} 주간 리포트, 나라 문단 {len(cw)}곳")
+    print(f"weekly.json: {wk} 주간 리포트, 나라 문단 {len(entry['cw'])}곳")
 
 
 if __name__ == "__main__":

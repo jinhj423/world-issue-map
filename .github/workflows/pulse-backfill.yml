@@ -1,0 +1,122 @@
+name: 월드펄스 지난 주간 리포트 소급 작성 (수동, 일회성)
+
+# 주간 리포트는 날마다 쌓은 기록(12월 9일부터)으로 쓰므로 그 전 주는 비어 있다. 이 워크플로는 손으로 한 번 돌려
+# 지난 주들의 GDELT 15분 원자료(GKG 영어·번역)와 위키백과 날짜 페이지를 다시 받아 report.py와 같은 방법으로 리포트를 쓰고,
+# pulse-data의 weekly.json에 없는 주만 더한다. 예약 실행이 없어 상시 토큰이 들지 않는다(실행할 때만 Claude 구독 열쇠 사용).
+# 실행: REST dispatches(inputs.weeks = 월요일 날짜를 쉼표로).
+on:
+  workflow_dispatch:
+    inputs:
+      weeks:
+        description: "소급할 주의 월요일(KST, 쉼표로)"
+        required: true
+        default: "2026-11-16,2026-11-23,2026-11-30"
+
+concurrency:
+  group: pulse-backfill
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      days: ${{ steps.p.outputs.days }}
+    steps:
+      - id: p
+        env:
+          WEEKS: ${{ inputs.weeks }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          from datetime import date, timedelta
+          ws = sorted(w for w in os.environ["WEEKS"].split(",") if w)
+          first = date.fromisoformat(ws[0])
+          # 리포트할 주 + 첫 주 앞 7일(평소 수준·지난주 대비 계산용)
+          days = {(first - timedelta(days=i)).isoformat() for i in range(1, 8)}
+          for w in ws:
+              s = date.fromisoformat(w)
+              days |= {(s + timedelta(days=i)).isoformat() for i in range(7)}
+          print("days=" + json.dumps(sorted(days)))
+          EOF
+
+  day:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        day: ${{ fromJson(needs.plan.outputs.days) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 pulse/collect/backfill.py day ${{ matrix.day }} days
+      - uses: actions/upload-artifact@v4
+        with:
+          name: day-${{ matrix.day }}
+          path: days/day-${{ matrix.day }}.json
+          retention-days: 3
+
+  report:
+    needs: day
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: day-*
+          path: days
+      - name: 지금 이어지는 이슈 이름(한국어) 받기
+        run: git fetch -q --depth=1 origin pulse-data && git show origin/pulse-data:stories.json > stories.json || true
+      - name: 지난 주 리포트 쓰기 (Claude 구독 열쇠)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python3 pulse/collect/backfill.py report days "${{ inputs.weeks }}" weekly-back.json stories.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-back
+          path: weekly-back.json
+          retention-days: 14
+
+  merge:
+    needs: report
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: weekly-back
+      - name: pulse-data weekly.json에 없는 주만 더하기
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 월드펄스 수집(10분마다)도 pulse-data를 덮어쓰므로, 올린 뒤 그 실행이 옛 weekly.json으로 덮었는지 확인하고 다시 한다.
+          want=$(python3 -c "import json;print(' '.join(sorted(json.load(open('weekly-back.json'))['weeks'])))")
+          echo "더할 주: $want"
+          [ -n "$want" ] || exit 1
+          for round in 1 2 3 4; do
+            git fetch -q --depth=1 origin pulse-data
+            d=$(mktemp -d)
+            git archive origin/pulse-data | tar -x -C "$d"
+            if python3 -c "import json,sys;w=json.load(open('$d/weekly.json'))['weeks'];sys.exit(0 if all(k in w for k in '$want'.split()) else 1)"; then
+              echo "확인: pulse-data weekly.json에 모두 있음"; ls "$d"
+              python3 -c "import json;w=json.load(open('$d/weekly.json'))['weeks'];print({k:(v.get('title'),v.get('bf')) for k,v in sorted(w.items())})"
+              exit 0
+            fi
+            python3 pulse/collect/backfill.py merge "$d/weekly.json" weekly-back.json
+            ( cd "$d"
+              git init -q -b pulse-data
+              git config user.name "pulse-bot"
+              git config user.email "pulse-bot@users.noreply.github.com"
+              git add -A
+              git commit -q -m "pulse: 지난 주간 리포트 소급 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') [skip ci]"
+              git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pulse-data )
+            sleep 480
+          done
+          exit 1
