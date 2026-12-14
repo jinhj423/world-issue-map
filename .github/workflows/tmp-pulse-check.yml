@@ -1,0 +1,13 @@
+name: 임시 점검 - 월드펄스 주간 리포트
+on: push
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          S=https://world-pulse.jinhj423-42b.workers.dev
+          for p in /w/ /w/2026-11-16/ /w/2026-11-23/ /w/2026-11-30/ /w/2026-12-07/ /sw.js; do printf "%-18s " $p; curl -s -o /dev/null -w "%{http_code}\n" "$S$p"; done
+          curl -s "$S/w/" | grep -o 'href="/w/2026-[0-9-]*/"' | sort -u
+          curl -s "$S/w/2026-11-23/" | grep -o '<h1>[^<]*</h1>\|12월 14일에 GDELT[^<]*'
+          curl -s "$S/w/2026-12-07/" | grep -c '다시 받아' || true
+          curl -s "$S/sw.js" | grep -o 'VER = "[^"]*"'
