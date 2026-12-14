@@ -2,7 +2,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mockFetch, pulse, brief, detail, news, week, hist, daysj, stories } from "./fixture.mjs";
+import { mockFetch, pulse, brief, detail, news, week, hist, daysj, stories, weeklyj } from "./fixture.mjs";
 import { storyPath, titleOf } from "../src/archive.js";
 import { beaconTag } from "../src/seo.js";
 import worker from "../src/worker.js";
@@ -125,4 +125,21 @@ test("주간 리포트는 머리 탭에서 바로 찾는다(바닥글에만 있�
   assert.match(hd(await get("/w/2026-11-30/")), /href="\/w\/" title="주간 리포트" aria-current="page"/);
   const idx = await (await import("node:fs")).promises.readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(hd(idx), /<a href="\/w\/" title="주간 리포트">주간<\/a>/);
+});
+
+test("소급 작성한 주(bf)는 나중에 원자료를 다시 받아 정리했다고 밝힌다(2026-12-14)", async () => {
+  const wj = JSON.parse(JSON.stringify(weeklyj));
+  wj.weeks["2026-11-23"] = { ...wj.weeks["2026-11-30"], start: "2026-11-23", end: "2026-11-29", days: 7, bf: "2026-12-14" };
+  mockFetch({ "pulse.json": pulse, "brief.json": brief, "detail.json": detail, "news.json": news, "week.json": week, "hist.json": hist, "days.json": daysj, "stories.json": stories, "weekly.json": wj });
+  const now = Date.now;
+  Date.now = () => now() + 120_000; // 자료 1분 메모를 넘겨 바꾼 weekly.json을 읽게
+  const h = await get("/w/2026-11-23/");
+  assert.match(h, /12월 14일에 GDELT 원자료와 위키백과를 다시 받아/);
+  assert.match(h, /rel="next" href="\/w\/2026-11-30\/"/, "다음 주로 넘어가는 줄");
+  assert.doesNotMatch(await get("/w/2026-11-30/"), /다시 받아/, "제때 쓴 주에는 안내 없음");
+  assert.match(await get("/w/"), /href="\/w\/2026-11-23\/"/);
+  mockFetch();
+  Date.now = () => now() + 240_000;
+  await get("/w/");
+  Date.now = now;
 });

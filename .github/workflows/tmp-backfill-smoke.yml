@@ -1,0 +1,26 @@
+name: 임시 점검 - 소급 하루치 셈 비교 (머지 전 삭제)
+on:
+  push:
+    branches: [claude/project-thread-a79o2b]
+    paths: [".github/workflows/tmp-backfill-smoke.yml", "pulse/collect/backfill.py"]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s pulse/test -p 'test_*.py' 2>&1 | tail -3
+      - run: python3 pulse/collect/backfill.py day 2026-12-08 days
+      - name: 실시간 수집(counts.json)과 같은 날 비교
+        run: |
+          git fetch -q --depth=1 origin pulse-data && git show origin/pulse-data:counts.json > counts.json
+          python3 - <<'PY'
+          import json
+          b = json.load(open("days/day-2026-12-08.json"))
+          live = json.load(open("counts.json"))["days"].get("2026-12-08", {})
+          print("파일", b["files"], "나라", len(b["n"]), "합", sum(b["n"].values()), "· 실시간 합", sum(live.values()))
+          for iso in ["US", "CN", "KR", "RU", "UA", "IL", "JP", "GB"]:
+              print(iso, b["n"].get(iso), live.get(iso))
+          ts = {iso: sum(len(h.get(iso, [])) for h in b["t"].values()) for iso in ["US", "KR", "CN", "SD"]}
+          print("제목 표본 수", ts, "시간 수", len(b["t"]))
+          PY
