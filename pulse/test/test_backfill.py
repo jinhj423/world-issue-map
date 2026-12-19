@@ -70,6 +70,16 @@ class Merge(unittest.TestCase):
         self.assertEqual(list(w["weeks"]), ["2026-11-30", "2026-12-07"])
         self.assertEqual(w["try"], {})
 
+    def test_merge_replaces_thin_backfilled_week(self):
+        live = {"v": 1, "weeks": {"2026-03-30": {"title": "thin", "bf": "2026-12-19", "cw": {"US": "a"}},
+                                  "2026-12-07": {"title": "live", "cw": {}}}}
+        back = {"weeks": {"2026-03-30": {"title": "full", "bf": "2026-12-20", "cw": {"US": "a", "KR": "b"}},
+                          "2026-12-07": {"title": "back", "cw": {"US": "a", "KR": "b"}}}}
+        w, added = BF.merge(live, back)
+        self.assertEqual(added, ["2026-03-30"])
+        self.assertEqual(w["weeks"]["2026-03-30"]["title"], "full", "소급본이 더 풍부하면 소급본끼리는 바꾼다")
+        self.assertEqual(w["weeks"]["2026-12-07"]["title"], "live", "실시간으로 쓴 주는 그대로")
+
 
 class Report(unittest.TestCase):
     def setUp(self):

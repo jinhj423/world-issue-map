@@ -104,7 +104,7 @@ jobs:
             git fetch -q --depth=1 origin pulse-data
             d=$(mktemp -d)
             git archive origin/pulse-data | tar -x -C "$d"
-            if python3 -c "import json,sys;w=json.load(open('$d/weekly.json'))['weeks'];sys.exit(0 if all(k in w for k in '$want'.split()) else 1)"; then
+            if python3 pulse/collect/backfill.py check "$d/weekly.json" weekly-back.json; then
               echo "확인: pulse-data weekly.json에 모두 있음"; ls "$d"
               python3 -c "import json;w=json.load(open('$d/weekly.json'))['weeks'];print({k:(v.get('title'),v.get('bf')) for k,v in sorted(w.items())})"
               exit 0

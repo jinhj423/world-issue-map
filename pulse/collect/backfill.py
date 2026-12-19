@@ -290,10 +290,13 @@ def report_main(folder: Path, weeks: list, outp: Path, stories_p: Path | None) -
 
 # ── 3) 합치기 ──
 def merge(weekly: dict, back: dict) -> tuple:
-    """지금 weekly.json에 없는 주만 더한다. (새 weekly, 더한 주 목록)"""
+    """지금 weekly.json에 없는 주만 더한다. 단, 소급본(bf)끼리는 나라 문단이 더 많은 쪽으로 바꾼다(AI 한도에 걸려 덜 쓴 주 다시 쓰기).
+    실시간으로 쓴 주는 건드리지 않는다. (새 weekly, 더하거나 바꾼 주 목록)"""
     w = dict(weekly or {"v": 1, "weeks": {}})
     ws = dict(w.get("weeks") or {})
-    added = [k for k in sorted((back or {}).get("weeks") or {}) if k not in ws]
+    bw = (back or {}).get("weeks") or {}
+    added = [k for k in sorted(bw) if k not in ws
+             or (ws[k].get("bf") and bw[k].get("bf") and len(bw[k].get("cw") or {}) > len(ws[k].get("cw") or {}))]
     for k in added:
         ws[k] = back["weeks"][k]
     w["weeks"] = {k: ws[k] for k in sorted(ws)[-R.KEEP_WEEKS:]}
@@ -310,6 +313,11 @@ def main():
             sys.exit("CLAUDE_CODE_OAUTH_TOKEN 없음")
         report_main(Path(sys.argv[2]), [x for x in sys.argv[3].split(",") if x], Path(sys.argv[4]),
                     Path(sys.argv[5]) if len(sys.argv) > 5 else None)
+    elif cmd == "check":  # 합칠 것이 남았으면 1로 끝난다(merge 워크플로의 확인용)
+        wp, bp = Path(sys.argv[2]), Path(sys.argv[3])
+        _, added = merge(json.loads(wp.read_text("utf-8")) if wp.exists() else {}, json.loads(bp.read_text("utf-8")))
+        print("남은 주:", added or "없음")
+        sys.exit(1 if added else 0)
     elif cmd == "merge":
         wp, bp = Path(sys.argv[2]), Path(sys.argv[3])
         w, added = merge(json.loads(wp.read_text("utf-8")) if wp.exists() else {}, json.loads(bp.read_text("utf-8")))
