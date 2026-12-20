@@ -143,3 +143,25 @@ test("소급 작성한 주(bf)는 나중에 원자료를 다시 받아 정리했
   await get("/w/");
   Date.now = now;
 });
+
+test("주간 리포트 목록은 달별로 묶는다(그 주 목요일이 든 달, 최근 달 먼저, 위에 달 바로가기)", async () => {
+  const wk = (start, end, title) => ({ ...weeklyj.weeks["2026-11-30"], start, end, title, days: 7 });
+  mockFetch({ "pulse.json": pulse, "brief.json": brief, "days.json": daysj, "weekly.json": { v: 1, weeks: {
+    "2025-12-29": wk("2025-12-29", "2026-01-04", "새해 첫 주"), "2026-01-05": wk("2026-01-05", "2026-01-11", "1월 둘째 주"),
+    "2026-11-23": wk("2026-11-23", "2026-11-29", "11월 마지막 주"), "2026-11-30": wk("2026-11-30", "2026-12-06", "12월 첫 주") } } });
+  const now = Date.now;
+  Date.now = () => now() + 360_000; // 자료 1분 메모를 넘겨 바꾼 weekly.json을 읽게
+  const h = await get("/w/");
+  mockFetch();
+  Date.now = () => now() + 480_000;
+  await get("/w/");
+  Date.now = now;
+  const body = h.slice(h.indexOf("<main"));
+  const at = (s) => body.indexOf(s);
+  for (const id of ["m-2026-12", "m-2026-11", "m-2026-01"]) assert.ok(at(`id="${id}"`) > 0, id);
+  assert.ok(at('id="m-2025-12"') < 0, "12/29 주는 목요일(1/1)이 든 1월");
+  assert.ok(at('id="m-2026-12"') < at('id="m-2026-11"') && at('id="m-2026-11"') < at('id="m-2026-01"'), "최근 달 먼저");
+  assert.ok(at('id="m-2026-01"') < at("새해 첫 주") && at("1월 둘째 주") < at("새해 첫 주"), "1월 묶음 안에 두 주, 최근 주 먼저");
+  assert.match(body, /<h2[^>]*id="m-2026-01"[^>]*>2026년 1월 <span class="hint">2주<\/span><\/h2>/);
+  assert.ok(at('href="#m-2026-01"') > 0 && at('href="#m-2026-01"') < at('id="m-2026-12"'), "목록 위 달 바로가기");
+});

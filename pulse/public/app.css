@@ -715,6 +715,11 @@ a.topic::after { content: " ›"; }
 .si-f { display: flex; gap: 4px; padding-top: 3px; }
 .windex > li { padding: 12px 0; border-top: 1px solid var(--line); }
 .windex .wi-d { order: -1; }
+.wjump { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.wjump a { color: var(--ink2); text-decoration: none; }
+.wjump a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.wmon { margin: 26px 0 2px; scroll-margin-top: 72px; }
+.wjump + .wmon, .card > .wmon:first-child { margin-top: 18px; }
 .st-c, .wr-m { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: 13px; }
 .st-c a, .wr-m a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink2); text-decoration: none; }
 .st-c a:hover, .wr-m a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
