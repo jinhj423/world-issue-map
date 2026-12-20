@@ -1,0 +1,28 @@
+name: 테스트
+# PR·main 푸시 때 저장소 전체 테스트(세계 이슈 지도 일정표, 월드펄스, 링크 모음)를 돌린다. 외부 패키지 설치 없음.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["config/**", "scripts/**", "tests/**", "pulse/**", "hub/**", ".github/workflows/tests.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 세계 이슈 지도 경제 일정 고정표
+        run: python tests/test_calendar_fixed.py
+      - name: 월드펄스 (파이썬)
+        run: python -m unittest discover -s pulse/test -q
+      - name: 월드펄스 (화면·Worker)
+        run: node --test pulse/test/*.test.mjs
+      - name: 링크 모음
+        run: node --test hub/tests/hub.test.mjs
