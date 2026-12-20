@@ -601,10 +601,17 @@ async function weekIndex(req, env) {
   const title = "주간 리포트 — 지난주 세계 이슈 정리 | 월드펄스";
   const desc = "매주 월요일, 지난 한 주(월~일) 전 세계 언론이 많이 다룬 일과 이어진 이슈, 많이 다룬 나라를 AI가 정리합니다.";
   const first = firstReportDay(Object.keys(p ? allDays(dj, br, p) : (dj && dj.days) || {}));
-  const rows = ws.map((w) => `<li><a href="/w/${w.start}/"><span class="wi-d">${mdRange(w.start, w.end)}</span><span class="wi-t">${esc(w.title)}</span><span class="wi-l">${esc(clip(w.lead, 90))}</span></a></li>`).join("");
+  const row = (w) => `<li><a href="/w/${w.start}/"><span class="wi-d">${mdRange(w.start, w.end)}</span><span class="wi-t">${esc(w.title)}</span><span class="wi-l">${esc(clip(w.lead, 90))}</span></a></li>`;
+  // 달별로 묶기: 그 주 목요일이 든 달(달을 걸친 주는 더 많은 날이 든 달로 간다)
+  const monthOf = (w) => { const t = new Date(`${w.start}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 3); return t.toISOString().slice(0, 7); };
+  const months = [];
+  for (const w of ws) { const m = monthOf(w); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(w); }
+  const ym = (m) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
+  const jump = months.length > 1 ? `<nav class="wjump" aria-label="달 바로가기">${months.map(([m], k) => `<a href="#m-${m}">${k === 0 || m.slice(0, 4) !== months[k - 1][0].slice(0, 4) ? `${m.slice(0, 4)}년 ` : ""}${Number(m.slice(5))}월</a>`).join("")}</nav>` : "";
+  const rows = months.map(([m, xs]) => `<h2 class="subh wmon" id="m-${m}">${ym(m)} <span class="hint">${xs.length}주</span></h2><ol class="windex">${xs.map(row).join("")}</ol>`).join("");
   const body = `${crumbsNav(trail)}
 <section class="card prose"><h1>주간 리포트</h1><p class="lead">매주 월요일 아침, 지난 한 주(월~일)를 한 편으로 정리합니다. 그 주의 큰 이슈 다섯 가지, 많이 다룬 나라와 지난주 대비, 평소보다 크게 늘었던 곳, 이어진 이슈가 들어갑니다.</p></section>
-<section class="card"><ol class="windex">${rows || `<li class="state">매주 월요일 아침에 지난주(월~일) 리포트가 올라옵니다.${first ? ` 첫 리포트는 ${md(first)}(월)에 나옵니다.` : ""}</li>`}</ol></section>`;
+<section class="card">${jump}${rows || `<ol class="windex"><li class="state">매주 월요일 아침에 지난주(월~일) 리포트가 올라옵니다.${first ? ` 첫 리포트는 ${md(first)}(월)에 나옵니다.` : ""}</li></ol>`}</section>`;
   return shell(req, env, title, desc, body, "/w/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/w/", "CollectionPage", title, desc, ws[0] && ws[0].at)] });
 }
 
