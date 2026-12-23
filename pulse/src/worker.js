@@ -595,24 +595,36 @@ function weekSum(p, wj, iso) {
   return `<p class="wk-sum"><b>${label}</b> <span class="hint">${mdRange(w.start, w.end)} · AI 정리</span><br>${esc(w.cw[iso])} <a href="/w/${w.start}/">주간 리포트</a></p>`;
 }
 
-async function weekIndex(req, env) {
+// 달별 묶음(최근 달 먼저, [달, 그 달의 주들(최근 주 먼저)]). 그 주 목요일이 든 달로 센다(달을 걸친 주는 더 많은 날이 든 달로 간다)
+const weekMonth = (w) => { const t = new Date(`${w.start}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 3); return t.toISOString().slice(0, 7); };
+function weekMonths(wj) {
+  const months = [];
+  for (const w of weeksOf(wj).reverse()) { const m = weekMonth(w); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(w); }
+  return months;
+}
+const weekMonthPath = (months, m) => (months[0] && months[0][0] === m ? "/w/" : `/w/${m}/`); // 최근 달은 /w/ 한 주소로
+
+// 주간 리포트 목록: 한 달이 한 페이지. month가 없으면 최근 달
+async function weekIndex(req, env, month) {
   const [p, wj, dj, br] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json")]);
-  const ws = weeksOf(wj).reverse(), origin = originOf(req, env), trail = [["월드펄스", "/"], ["주간 리포트", null]];
-  const title = "주간 리포트 — 지난주 세계 이슈 정리 | 월드펄스";
-  const desc = "매주 월요일, 지난 한 주(월~일) 전 세계 언론이 많이 다룬 일과 이어진 이슈, 많이 다룬 나라를 AI가 정리합니다.";
+  const months = weekMonths(wj), i = month ? months.findIndex(([m]) => m === month) : 0;
+  if (i < 0) return shell(req, env, "주간 리포트가 없는 달 | 월드펄스", "이 달의 주간 리포트가 없습니다.", `<section class="card prose"><h1>이 달의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
+  const [m, ws] = months[i] || ["", []], path = i ? `/w/${m}/` : "/w/", origin = originOf(req, env);
+  const mo = (x) => `${Number(x.slice(5))}월`, ym = (x) => `${x.slice(0, 4)}년 ${mo(x)}`;
+  const trail = i ? [["월드펄스", "/"], ["주간 리포트", "/w/"], [ym(m), null]] : [["월드펄스", "/"], ["주간 리포트", null]];
+  const title = i ? `${ym(m)} 주간 리포트 — 세계 이슈 정리 | 월드펄스` : "주간 리포트 — 지난주 세계 이슈 정리 | 월드펄스";
+  const desc = `${i ? `${ym(m)} 주간 리포트 ${ws.length}편. ` : ""}매주 월요일, 지난 한 주(월~일) 전 세계 언론이 많이 다룬 일과 이어진 이슈, 많이 다룬 나라를 AI가 정리합니다.`;
   const first = firstReportDay(Object.keys(p ? allDays(dj, br, p) : (dj && dj.days) || {}));
   const row = (w) => `<li><a href="/w/${w.start}/"><span class="wi-d">${mdRange(w.start, w.end)}</span><span class="wi-t">${esc(w.title)}</span><span class="wi-l">${esc(clip(w.lead, 90))}</span></a></li>`;
-  // 달별로 묶기: 그 주 목요일이 든 달(달을 걸친 주는 더 많은 날이 든 달로 간다)
-  const monthOf = (w) => { const t = new Date(`${w.start}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 3); return t.toISOString().slice(0, 7); };
-  const months = [];
-  for (const w of ws) { const m = monthOf(w); if (!months.length || months[months.length - 1][0] !== m) months.push([m, []]); months[months.length - 1][1].push(w); }
-  const ym = (m) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
-  const jump = months.length > 1 ? `<nav class="wjump" aria-label="달 바로가기">${months.map(([m], k) => `<a href="#m-${m}">${k === 0 || m.slice(0, 4) !== months[k - 1][0].slice(0, 4) ? `${m.slice(0, 4)}년 ` : ""}${Number(m.slice(5))}월</a>`).join("")}</nav>` : "";
-  const rows = months.map(([m, xs]) => `<h2 class="subh wmon" id="m-${m}">${ym(m)} <span class="hint">${xs.length}주</span></h2><ol class="windex">${xs.map(row).join("")}</ol>`).join("");
+  const pick = months.length > 1 ? `<nav class="wjump" aria-label="달 고르기">${months.map(([x], k) => `<a href="${weekMonthPath(months, x)}"${k === i ? ' aria-current="page"' : ""}>${k === 0 || x.slice(0, 4) !== months[k - 1][0].slice(0, 4) ? ym(x) : mo(x)}</a>`).join("")}</nav>` : "";
+  const prev = months[i + 1], next = months[i - 1];
+  const turn = prev || next ? `<nav class="dnav" aria-label="다른 달">${prev ? `<a rel="prev" href="${weekMonthPath(months, prev[0])}">← ${ym(prev[0])}</a>` : "<span></span>"}${next ? `<a rel="next" href="${weekMonthPath(months, next[0])}">${ym(next[0])} →</a>` : "<span></span>"}</nav>` : "";
+  const list = ws.length ? `<h2 class="subh wmon">${ym(m)} <span class="hint">${ws.length}주</span></h2><ol class="windex">${ws.map(row).join("")}</ol>`
+    : `<ol class="windex"><li class="state">매주 월요일 아침에 지난주(월~일) 리포트가 올라옵니다.${first ? ` 첫 리포트는 ${md(first)}(월)에 나옵니다.` : ""}</li></ol>`;
   const body = `${crumbsNav(trail)}
 <section class="card prose"><h1>주간 리포트</h1><p class="lead">매주 월요일 아침, 지난 한 주(월~일)를 한 편으로 정리합니다. 그 주의 큰 이슈 다섯 가지, 많이 다룬 나라와 지난주 대비, 평소보다 크게 늘었던 곳, 이어진 이슈가 들어갑니다.</p></section>
-<section class="card">${jump}${rows || `<ol class="windex"><li class="state">매주 월요일 아침에 지난주(월~일) 리포트가 올라옵니다.${first ? ` 첫 리포트는 ${md(first)}(월)에 나옵니다.` : ""}</li></ol>`}</section>`;
-  return shell(req, env, title, desc, body, "/w/", { ld: [breadcrumb(origin, trail), pageNode(origin, "/w/", "CollectionPage", title, desc, ws[0] && ws[0].at)] });
+<section class="card">${pick}${list}${turn}</section>`;
+  return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), pageNode(origin, path, "CollectionPage", title, desc, ws[0] && ws[0].at)] });
 }
 
 async function weekPage(req, env, start) {
@@ -646,7 +658,7 @@ async function weekPage(req, env, start) {
   </div>
   ${sts ? `<h2 class="subh gap">이 주 이어진 이슈</h2><ul class="plain wr-s">${sts}</ul>` : ""}
   ${dl ? `<h2 class="subh gap">날짜별 브리핑</h2><p class="wr-d">${dl}</p>` : ""}
-  <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${mdRange(prev.start, prev.end)}</a>` : "<span></span>"}<a href="/w/">모든 주</a>${next ? `<a rel="next" href="/w/${next.start}/">${mdRange(next.start, next.end)} →</a>` : "<span></span>"}</nav>
+  <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${mdRange(prev.start, prev.end)}</a>` : "<span></span>"}<a href="${weekMonthPath(weekMonths(wj), weekMonth(w))}">${Number(weekMonth(w).slice(5))}월 목록</a>${next ? `<a rel="next" href="/w/${next.start}/">${mdRange(next.start, next.end)} →</a>` : "<span></span>"}</nav>
   <p class="note">제목·흐름·큰 이슈는 Claude(AI)가 이 주의 날짜별 AI 브리핑과 보도 통계, 위키백과 사건을 읽고 새로 쓴 글이라 틀릴 수 있습니다. 기사 수는 GDELT 전 세계 기사(한국 날짜 월~일)이고, 지난주 대비는 하루 평균끼리 비교했습니다. 투자 권유가 아닙니다.${w.days < 7 ? ` 이 주는 기록이 있는 ${w.days}일만 반영했습니다.` : ""}${w.bf ? ` 이 주는 날마다 기록하기 전이라 ${md(w.bf)}에 GDELT 원자료와 위키백과를 다시 받아 같은 방법으로 정리했습니다(날짜별 브리핑은 남기지 않았습니다).` : ""} <a href="/about/">세는 방법과 출처</a></p>
 </article>`;
   return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), { ...pageNode(origin, path, "WebPage", title, desc, w.at), datePublished: w.at || w.end }] });
@@ -656,10 +668,11 @@ async function sitemap(req, env) {
   const [p, br, dj, st, wj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json"), data("stories.json"), data("weekly.json")]);
   const today = p ? p.asof.slice(0, 10) : null;
   const weeks = Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? 1 : -1)).map((w) => [`/w/${w.start}/`, w.at ? w.at.slice(0, 10) : w.end]);
+  const wmonths = weekMonths(wj).slice(1).map(([m, ws]) => [`/w/${m}/`, ws[0].at ? ws[0].at.slice(0, 10) : ws[0].end]);
   const sts = Object.entries((st && st.s) || {}).filter(([, v]) => (v.i || []).length >= STORY_MIN).map(([k, v]) => [storyPath(k), v.l]);
   const days = p ? Object.keys(allDays(dj, br, p)).sort().reverse().map((d) => [`/d/${d}/`, d]) : [];
   const cats = p ? catOrder(p).map((k) => [`/t/${k}/`, today]) : [];
-  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", ["/t/", today], ...cats, ["/d/", today], ...days, ["/w/", weeks.length ? weeks[0][1] : today], ...weeks, ["/s/", today], ...sts, "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
+  return new Response(sitemapXml(originOf(req, env), p, br, ["/", "/invest/", "/c/", ["/t/", today], ...cats, ["/d/", today], ...days, ["/w/", weeks.length ? weeks[0][1] : today], ...wmonths, ...weeks, ["/s/", today], ...sts, "/about/", "/privacy/", "/terms/"]), { headers: { "content-type": "application/xml" } });
 }
 
 // 슬래시 없는 주소·옛 주소는 정규 주소로 보낸다(같은 화면이 두 주소로 잡히지 않게)
@@ -668,7 +681,7 @@ function canonRedirect(url) {
   let to = CANON[url.pathname];
   const m = url.pathname.match(/^\/c\/([A-Za-z]{2})\/?$/);
   if (!to && m && url.pathname !== `/c/${m[1].toLowerCase()}/`) to = `/c/${m[1].toLowerCase()}/`;
-  const dt = url.pathname.match(/^\/(d\/\d{4}-\d{2}-\d{2}|t\/[a-z]+|w\/\d{4}-\d{2}-\d{2}|s\/[^/]+)$/);
+  const dt = url.pathname.match(/^\/(d\/\d{4}-\d{2}-\d{2}|t\/[a-z]+|w\/\d{4}-\d{2}(?:-\d{2})?|s\/[^/]+)$/);
   if (!to && dt) to = `/${dt[1]}/`;
   return to ? Response.redirect(new URL(to + url.search, url).href, 301) : null;
 }
@@ -775,6 +788,8 @@ export default {
     if (path === "/w/") return weekIndex(req, env);
     const wm = path.match(/^\/w\/(\d{4}-\d{2}-\d{2})\/$/);
     if (wm) return weekPage(req, env, wm[1]);
+    const wmo = path.match(/^\/w\/(\d{4}-\d{2})\/$/);
+    if (wmo) return weekIndex(req, env, wmo[1]);
     if (path === "/s/") return storyIndex(req, env);
     const sm = path.match(/^\/s\/([^/]+)\/$/);
     if (sm) return storyPage(req, env, sm[1], url);

@@ -137,31 +137,41 @@ test("소급 작성한 주(bf)는 나중에 원자료를 다시 받아 정리했
   assert.match(h, /12월 14일에 GDELT 원자료와 위키백과를 다시 받아/);
   assert.match(h, /rel="next" href="\/w\/2026-11-30\/"/, "다음 주로 넘어가는 줄");
   assert.doesNotMatch(await get("/w/2026-11-30/"), /다시 받아/, "제때 쓴 주에는 안내 없음");
-  assert.match(await get("/w/"), /href="\/w\/2026-11-23\/"/);
+  assert.match(await get("/w/2026-11/"), /href="\/w\/2026-11-23\/"/);
   mockFetch();
   Date.now = () => now() + 240_000;
   await get("/w/");
   Date.now = now;
 });
 
-test("주간 리포트 목록은 달별로 묶는다(그 주 목요일이 든 달, 최근 달 먼저, 위에 달 바로가기)", async () => {
+test("주간 리포트 목록은 한 달씩 페이지로 넘긴다(그 주 목요일이 든 달, /w/는 최근 달, 지난달은 /w/YYYY-MM/)", async () => {
   const wk = (start, end, title) => ({ ...weeklyj.weeks["2026-11-30"], start, end, title, days: 7 });
-  mockFetch({ "pulse.json": pulse, "brief.json": brief, "days.json": daysj, "weekly.json": { v: 1, weeks: {
+  mockFetch({ "pulse.json": pulse, "brief.json": brief, "days.json": daysj, "stories.json": stories, "weekly.json": { v: 1, weeks: {
     "2025-12-29": wk("2025-12-29", "2026-01-04", "새해 첫 주"), "2026-01-05": wk("2026-01-05", "2026-01-11", "1월 둘째 주"),
     "2026-11-23": wk("2026-11-23", "2026-11-29", "11월 마지막 주"), "2026-11-30": wk("2026-11-30", "2026-12-06", "12월 첫 주") } } });
   const now = Date.now;
   Date.now = () => now() + 360_000; // 자료 1분 메모를 넘겨 바꾼 weekly.json을 읽게
-  const h = await get("/w/");
+  const main = (h) => h.slice(h.indexOf("<main"), h.indexOf("</main>"));
+  const [cur, nov, jan, dup, none, noslash, week1, map] = await Promise.all([get("/w/"), get("/w/2026-11/"), get("/w/2026-01/"), get("/w/2026-12/"), res("/w/2025-12/"), res("/w/2026-11"), get("/w/2025-12-29/"), get("/sitemap.xml")]);
   mockFetch();
   Date.now = () => now() + 480_000;
   await get("/w/");
   Date.now = now;
-  const body = h.slice(h.indexOf("<main"));
-  const at = (s) => body.indexOf(s);
-  for (const id of ["m-2026-12", "m-2026-11", "m-2026-01"]) assert.ok(at(`id="${id}"`) > 0, id);
-  assert.ok(at('id="m-2025-12"') < 0, "12/29 주는 목요일(1/1)이 든 1월");
-  assert.ok(at('id="m-2026-12"') < at('id="m-2026-11"') && at('id="m-2026-11"') < at('id="m-2026-01"'), "최근 달 먼저");
-  assert.ok(at('id="m-2026-01"') < at("새해 첫 주") && at("1월 둘째 주") < at("새해 첫 주"), "1월 묶음 안에 두 주, 최근 주 먼저");
-  assert.match(body, /<h2[^>]*id="m-2026-01"[^>]*>2026년 1월 <span class="hint">2주<\/span><\/h2>/);
-  assert.ok(at('href="#m-2026-01"') > 0 && at('href="#m-2026-01"') < at('id="m-2026-12"'), "목록 위 달 바로가기");
+  const c = main(cur), n = main(nov), j = main(jan);
+  assert.ok(c.includes("12월 첫 주") && !c.includes("11월 마지막 주") && !c.includes("새해 첫 주"), "/w/에는 최근 달만");
+  assert.ok(n.includes("11월 마지막 주") && !n.includes("12월 첫 주"), "11월 페이지에는 11월만");
+  assert.ok(j.indexOf("1월 둘째 주") > 0 && j.indexOf("1월 둘째 주") < j.indexOf("새해 첫 주"), "12/29 주는 1월, 최근 주 먼저");
+  assert.match(j, /<h2[^>]*>2026년 1월 <span class="hint">2주<\/span><\/h2>/);
+  assert.match(c, /href="\/w\/" aria-current="page">2026년 12월<\/a><a href="\/w\/2026-11\/">11월<\/a><a href="\/w\/2026-01\/">1월<\/a>/, "달 고르기 줄, 지금 달 표시");
+  assert.match(n, /<a href="\/w\/2026-11\/" aria-current="page">11월<\/a>/);
+  assert.match(n, /rel="prev" href="\/w\/2026-01\/"/, "기록이 있는 바로 앞 달로");
+  assert.match(n, /rel="next" href="\/w\/"/, "최근 달은 /w/ 한 주소로");
+  assert.ok(!/rel="next"/.test(c) && !/rel="prev"/.test(j), "양 끝에는 넘길 곳이 없다");
+  assert.match(nov, /<link rel="canonical" href="https:\/\/wp\.test\/w\/2026-11\/">/);
+  assert.match(nov, /<title>2026년 11월 주간 리포트/);
+  assert.match(dup, /<link rel="canonical" href="https:\/\/wp\.test\/w\/">/, "최근 달을 달 주소로 열어도 대표 주소는 /w/");
+  assert.equal(none.status, 404, "리포트가 없는 달");
+  assert.equal(new URL(noslash.headers.get("location")).pathname, "/w/2026-11/");
+  assert.match(main(week1), /<a href="\/w\/2026-01\/">1월 목록<\/a>/, "한 주 페이지에서 그 주가 든 달로 돌아간다");
+  assert.ok(map.includes("https://wp.test/w/2026-11/<") && map.includes("https://wp.test/w/2026-01/<") && !map.includes("https://wp.test/w/2026-12/<"), "sitemap에 지난달 페이지");
 });
