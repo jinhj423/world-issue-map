@@ -124,3 +124,13 @@ test("홈 틀을 가져올 때 조건 머리글(If-None-Match 등)을 떼서 빈
   assert.equal(r.headers.get("if-modified-since"), null);
   assert.equal(r.headers.get("accept"), "text/html");
 });
+
+test("자료를 잠깐 못 받으면 '없음(404)'이 아니라 503으로 답한다", async () => {
+  now += 3600e3; // 앞 검사에서 메모한 자료가 쓰이지 않게
+  mockFetch({});
+  const { default: fresh } = await import("../src/worker.js?cold");
+  for (const u of ["/d/2026-12-07/", "/w/2026-11-30/", "/w/2026-11/", "/s/Some_story/", "/t/war/", "/sitemap.xml", "/feed.xml"]) {
+    const r = await fresh.fetch(new Request("https://wp.test" + u), env());
+    assert.equal(r.status, 503, u);
+  }
+});

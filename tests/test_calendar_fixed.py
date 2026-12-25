@@ -48,6 +48,15 @@ def test_fixed_items_builds():
     assert len(items) == len(FIXED["bls"]) + len(FIXED["beige"]) + len(FIXED["bok"])
 
 
+def test_ids_differ_on_same_day():
+    # 실제로 겹쳤던 짝: 앞 몇 글자가 같으면 id가 같아져 캘린더 구독(.ics)에서 하나가 사라졌다
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import calendar_build as cb
+    ids = {cb.item_id({"date": "2027-01-28", "title": t}) for t in ("미국 신규 주택 판매", "미국 주간 원유 재고", "미국 생산자물가(PPI)")}
+    assert len(ids) == 3
+    assert cb.item_id({"date": "2027-01-28", "title": "가"}) == cb.item_id({"date": "2027-01-28", "title": "가", "time": "22:30"})
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

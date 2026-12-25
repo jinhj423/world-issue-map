@@ -29,13 +29,24 @@ jobs:
       - name: 지난 데이터 받기 (data 브랜치)
         run: |
           # 수집 결과는 커밋 기록이 쌓이지 않게 data 브랜치(커밋 1개)에만 둔다
-          if git fetch -q --depth=1 origin data 2>/dev/null; then
-            git show FETCH_HEAD:news.json > public/data/news.json
-            git show FETCH_HEAD:history.json > public/data/history.json
-            git show FETCH_HEAD:archive.json > public/data/archive.json 2>/dev/null || true
-            git show FETCH_HEAD:weeks.json > public/data/weeks.json 2>/dev/null || true
-            git show FETCH_HEAD:calendar.json > public/data/calendar.json 2>/dev/null || true
-          fi
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          # data 브랜치가 정말 없을 때만 빈 채로 시작한다. 잠깐 못 받은 것이면 실패로 끝낸다
+          # (빈 채로 이어 가면 아래 강제 푸시가 쌓인 자료를 지운다).
+          for i in 1 2 3 4 5; do
+            rc=0
+            git ls-remote --exit-code "$url" refs/heads/data > /dev/null || rc=$?
+            if [ "$rc" = 2 ]; then exit 0; fi
+            old=$(mktemp -d)
+            if [ "$rc" = 0 ] && git clone -q --depth 1 --branch data "$url" "$old"; then
+              for f in news.json history.json archive.json weeks.json calendar.json; do
+                if [ -f "$old/$f" ]; then cp "$old/$f" public/data/; fi
+              done
+              exit 0
+            fi
+            sleep $((i * 10))
+          done
+          echo "::error::data 브랜치를 받지 못함"
+          exit 1
 
       - name: 최근 수집 확인 (보조 예약 실행만)
         id: fresh

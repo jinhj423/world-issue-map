@@ -1,5 +1,5 @@
 // 세계 이슈 지도 — 서비스 워커: 설치 요건 + 오프라인에서 마지막 데이터 보여주기
-const V = "wim-v6";
+const V = "wim-v7";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "vendor/map.js", "vendor/countries-110m.json"];
 
 self.addEventListener("install", e => {
@@ -13,12 +13,14 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
-  const sameOrigin = new URL(req.url).origin === self.location.origin;
+  const u = new URL(req.url), sameOrigin = u.origin === self.location.origin;
   if (sameOrigin) {
     // 페이지·데이터는 항상 네트워크 우선(뉴스가 10분마다 바뀌므로), 실패하면 캐시
     e.respondWith(
       fetch(req).then(r => {
-        const cp = r.clone(); caches.open(V).then(c => c.put(req, cp)); return r;
+        // 오류 응답과 /api/ 응답은 남기지 않는다(끊겼을 때 오류 화면·옛 상태가 나온다)
+        if (r.ok && !u.pathname.startsWith("/api/")) { const cp = r.clone(); caches.open(V).then(c => c.put(req, cp)); }
+        return r;
       }).catch(() =>
         caches.match(req).then(m => m || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))
       )

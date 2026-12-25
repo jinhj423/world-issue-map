@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -245,6 +246,11 @@ def earnings(start: date, days: int, min_cap: float = 150e9) -> list[dict]:
     return out
 
 
+def item_id(x):
+    """일정 하나의 고유 이름. 제목 앞부분만 쓰면 같은 날 '미국 …' 일정끼리 겹치므로 전체를 줄여 쓴다."""
+    return x["date"].replace("-", "") + hashlib.sha1((x.get("sym", "") + x["title"]).encode("utf-8")).hexdigest()[:12]
+
+
 def build(now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(KST).date()
@@ -271,7 +277,7 @@ def build(now: datetime | None = None) -> dict:
         k = (x["date"], x["title"])
         if lo <= x["date"] <= hi and k not in seen:
             seen.add(k)
-            x["id"] = re.sub(r"[^0-9a-z]", "", (x["date"] + x.get("sym", "") + x["title"].encode("utf-8").hex()[:16]).lower())[:32]
+            x["id"] = item_id(x)
             rows.append(x)
     return {"updated": now.astimezone(KST).isoformat(timespec="minutes"), "items": rows}
 

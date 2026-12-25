@@ -130,6 +130,15 @@ class CarryPast(unittest.TestCase):
         self.assertEqual([x["id"] for x in got], ["a", "c", "d"])
         self.assertEqual(got[1].get("x"), 1)
 
+    def test_same_event_with_changed_id_is_not_doubled(self):
+        from datetime import date
+        got = EC.carry_past([{"id": "old", "date": "2026-12-12", "title": "CPI"}], [{"id": "new", "date": "2026-12-12", "title": "CPI"}], date(2026, 12, 13))
+        self.assertEqual([x["id"] for x in got], ["new"])
+
+    def test_change_reads_plus_sign(self):
+        self.assertEqual([x[0] for x in EC.change("취업자 +12.3만 명 · 실업률 4.2%", "취업자 -1.1만 명 · 실업률 4.1%")], ["취업자", "실업률"])
+        self.assertEqual(EC.change("취업자 +12.3만 명", "취업자 -1.1만 명")[0][3], 1)
+
     def test_drops_future_from_old(self):
         from datetime import date
         got = EC.carry_past([{"id": "z", "date": "2026-12-20", "title": "취소됨"}], [], date(2026, 12, 13))

@@ -399,6 +399,9 @@ const briefLis = (p, items) => items.map((x) => {
   return `<li>${x.k ? `<span class="tag">${esc(x.k)}</span> ` : ""}${esc(x.t)}${cs.length ? ` <span class="dl-c">${cs.map((i) => `<a href="/c/${i.toLowerCase()}/">${flag(i)}${koName(p, i)}</a>`).join("")}</span>` : ""}</li>`;
 }).join("");
 
+// 자료를 잠깐 못 받은 것과 기록이 없는 것은 다르다: 404로 답하면 검색에서 멀쩡한 주소가 지워진다
+const noData = (req, env, path) => shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, path, { status: 503, robots: "noindex" });
+
 async function dayIndex(req, env) {
   const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
   const origin = originOf(req, env), days = p ? allDays(dj, br, p) : {};
@@ -416,6 +419,7 @@ async function dayIndex(req, env) {
 async function dayPage(req, env, day) {
   const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
   const days = p ? allDays(dj, br, p) : {}, e = days[day];
+  if (!e && !(p && br && dj)) return noData(req, env, "/d/");
   if (!e) return shell(req, env, "기록이 없는 날 | 월드펄스", "이 날짜의 기록이 없습니다.", `<section class="card prose"><h1>이 날짜의 기록이 없습니다</h1><p class="lead"><a href="/d/">날짜별 기록</a>에서 날짜를 골라 주세요.</p></section>`, "/d/", { status: 404, robots: "noindex" });
   const origin = originOf(req, env), keys = Object.keys(days).sort(), at = keys.indexOf(day);
   const prev = keys[at - 1], next = keys[at + 1];
@@ -453,7 +457,8 @@ async function catIndex(req, env) {
 
 async function catPage(req, env, key) {
   const [p, br] = await Promise.all([data("pulse.json"), data("brief.json")]);
-  if (!p || !(p.cats || {})[key]) return shell(req, env, "없는 분야 | 월드펄스", "월드펄스에 없는 분야입니다.", `<section class="card prose"><h1>없는 분야입니다</h1><p class="lead"><a href="/t/">분야별</a>에서 골라 주세요.</p></section>`, "/t/", { status: p ? 404 : 503, robots: "noindex" });
+  if (!p) return noData(req, env, "/t/");
+  if (!(p.cats || {})[key]) return shell(req, env, "없는 분야 | 월드펄스", "월드펄스에 없는 분야입니다.", `<section class="card prose"><h1>없는 분야입니다</h1><p class="lead"><a href="/t/">분야별</a>에서 골라 주세요.</p></section>`, "/t/", { status: p ? 404 : 503, robots: "noindex" });
   const origin = originOf(req, env), name = p.cats[key], gl = p.global || {}, n = (gl.c || {})[key] || 0;
   const path = `/t/${key}/`, trail = [["월드펄스", "/"], ["분야별", "/t/"], [name, null]];
   const list = Object.keys(p.countries).filter((i) => (p.countries[i].c || {})[key] >= 5).sort((a, b) => p.countries[b].c[key] - p.countries[a].c[key]).slice(0, 30);
@@ -559,6 +564,7 @@ async function storyIndex(req, env) {
 async function storyPage(req, env, seg, url) {
   const [p, st] = await Promise.all([data("pulse.json"), data("stories.json")]);
   const k = storyKey(seg), v = k && st && st.s ? st.s[k] : null;
+  if (!st) return noData(req, env, "/s/");
   if (!v) return shell(req, env, "찾는 이슈가 없습니다 | 월드펄스", "이 이슈 기록이 없습니다.", `<section class="card prose"><h1>찾는 이슈가 없습니다</h1><p class="lead"><a href="/s/">이어지는 이슈</a>에서 골라 주세요. 180일 넘게 새 소식이 없는 이슈는 지워집니다.</p></section>`, "/s/", { status: 404, robots: "noindex" });
   const path = storyPath(k);
   if (url.pathname !== path) return Response.redirect(new URL(path, url).href, 301);
@@ -608,6 +614,7 @@ const weekMonthPath = (months, m) => (months[0] && months[0][0] === m ? "/w/" : 
 async function weekIndex(req, env, month) {
   const [p, wj, dj, br] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json")]);
   const months = weekMonths(wj), i = month ? months.findIndex(([m]) => m === month) : 0;
+  if (month && !wj) return noData(req, env, "/w/");
   if (i < 0) return shell(req, env, "주간 리포트가 없는 달 | 월드펄스", "이 달의 주간 리포트가 없습니다.", `<section class="card prose"><h1>이 달의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
   const [m, ws] = months[i] || ["", []], path = i ? `/w/${m}/` : "/w/", origin = originOf(req, env);
   const mo = (x) => `${Number(x.slice(5))}월`, ym = (x) => `${x.slice(0, 4)}년 ${mo(x)}`;
@@ -630,6 +637,7 @@ async function weekIndex(req, env, month) {
 async function weekPage(req, env, start) {
   const [p, wj, dj, br, st] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json"), data("stories.json")]);
   const ws = weeksOf(wj), w = ws.find((x) => x.start === start);
+  if (!wj) return noData(req, env, "/w/");
   if (!w) return shell(req, env, "주간 리포트가 없는 주 | 월드펄스", "이 주의 리포트가 없습니다.", `<section class="card prose"><h1>이 주의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
   const i = ws.indexOf(w), prev = ws[i - 1], next = ws[i + 1];
   const origin = originOf(req, env), range = mdRange(w.start, w.end), path = `/w/${w.start}/`;
@@ -666,7 +674,8 @@ async function weekPage(req, env, start) {
 
 async function sitemap(req, env) {
   const [p, br, dj, st, wj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json"), data("stories.json"), data("weekly.json")]);
-  const today = p ? p.asof.slice(0, 10) : null;
+  if (!(p && dj && st && wj)) return new Response("unavailable", { status: 503 }); // 반쪽 목록을 주면 검색에서 빠진다
+  const today = p.asof.slice(0, 10);
   const weeks = Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? 1 : -1)).map((w) => [`/w/${w.start}/`, w.at ? w.at.slice(0, 10) : w.end]);
   const wmonths = weekMonths(wj).slice(1).map(([m, ws]) => [`/w/${m}/`, ws[0].at ? ws[0].at.slice(0, 10) : ws[0].end]);
   const sts = Object.entries((st && st.s) || {}).filter(([, v]) => (v.i || []).length >= STORY_MIN).map(([k, v]) => [storyPath(k), v.l]);
@@ -800,7 +809,8 @@ export default {
     }
     if (path === "/feed.xml") {
       const [p, br, dj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json")]);
-      return new Response(feedXml(originOf(req, env), p ? allDays(dj, br, p) : {}), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });
+      if (!p) return new Response("unavailable", { status: 503 });
+      return new Response(feedXml(originOf(req, env), allDays(dj, br, p)), { headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=600" } });
     }
     if (path === "/privacy/") return shell(req, env, "개인정보처리방침 | 월드펄스", "월드펄스가 접속 정보를 어디에 어떻게 전달하고 브라우저에 무엇을 저장하는지", privacyBody(env.CONTACT_EMAIL, { analytics: !!beaconTag(env) }), "/privacy/");
     if (path === "/terms/") return shell(req, env, "이용약관 | 월드펄스", "월드펄스 이용 조건, 정보의 성격, 저작권과 출처", termsBody(env.CONTACT_EMAIL), "/terms/");

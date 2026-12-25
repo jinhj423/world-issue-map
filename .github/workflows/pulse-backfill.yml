@@ -53,7 +53,9 @@ jobs:
         day: ${{ fromJson(needs.plan.outputs.days) }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 pulse/collect/backfill.py day ${{ matrix.day }} days
+      - env:
+          DAY: ${{ matrix.day }}
+        run: python3 pulse/collect/backfill.py day "$DAY" days
       - uses: actions/upload-artifact@v4
         with:
           name: day-${{ matrix.day }}
@@ -76,7 +78,8 @@ jobs:
       - name: 지난 주 리포트 쓰기 (Claude 구독 열쇠)
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: python3 pulse/collect/backfill.py report days "${{ inputs.weeks }}" weekly-back.json stories.json
+          WEEKS: ${{ inputs.weeks }}
+        run: python3 pulse/collect/backfill.py report days "$WEEKS" weekly-back.json stories.json
       - uses: actions/upload-artifact@v4
         with:
           name: weekly-back
