@@ -1,0 +1,21 @@
+name: 임시 배포 점검 (감사 PR)
+on:
+  push:
+    branches: [claude/project-thread-vip6fc]
+    paths: [".github/workflows/tmp-audit-check.yml"]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          D=jinhj423-42b.workers.dev
+          for u in kson-ledger/ congress-ledger/ world-pulse/ world-pulse/w/ wnm/ wnm/calendar/ wnm/data/calendar.json hub/ second-brain/ money-flow/ research-notes/ research-notes/api/trades; do
+            h=${u%%/*}; p=/${u#*/}
+            printf "%-34s " "$u"; curl -s -m 20 -o /dev/null -w "%{http_code} %{size_download}B\n" "https://$h.$D$p"
+          done
+          for h in wnm second-brain money-flow world-pulse; do
+            printf "sw %-14s " $h; curl -s -m 20 "https://$h.$D/sw.js" | grep -oE "(wim-v|sb-v|donflow-v|wp-)[0-9]+" | head -1; echo
+          done
+          printf "없는 비밀번호 로그인 화면 "; curl -s -m 20 "https://research-notes.$D/" | grep -oE "<title>[^<]*" | head -1
