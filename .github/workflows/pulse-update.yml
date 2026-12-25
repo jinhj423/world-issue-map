@@ -29,12 +29,25 @@ jobs:
       - name: 지난 자료 받기 (pulse-data 브랜치)
         run: |
           mkdir -p pulse-out
-          if git fetch -q --depth=1 origin pulse-data 2>/dev/null; then
-            for f in state.json pulse.json detail.json calendar.json markets.json news.json ko.json brief.json week.json hist.json days.json stories.json counts.json weekly.json; do
-              git show "origin/pulse-data:$f" > "pulse-out/$f" 2>/dev/null || rm -f "pulse-out/$f"
-            done
-          fi
-          ls -la pulse-out
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          # pulse-data 브랜치가 정말 없을 때만 빈 채로 시작한다. 잠깐 못 받은 것이면 실패로 끝낸다
+          # (빈 채로 이어 가면 아래 강제 푸시가 쌓인 자료를 지운다).
+          for i in 1 2 3 4 5; do
+            rc=0
+            git ls-remote --exit-code "$url" refs/heads/pulse-data > /dev/null || rc=$?
+            if [ "$rc" = 2 ]; then exit 0; fi
+            old=$(mktemp -d)
+            if [ "$rc" = 0 ] && git clone -q --depth 1 --branch pulse-data "$url" "$old"; then
+              for f in state.json pulse.json detail.json calendar.json markets.json news.json ko.json brief.json week.json hist.json days.json stories.json counts.json weekly.json; do
+                if [ -f "$old/$f" ]; then cp "$old/$f" pulse-out/; fi
+              done
+              ls -la pulse-out
+              exit 0
+            fi
+            sleep $((i * 10))
+          done
+          echo "::error::pulse-data 브랜치를 받지 못함"
+          exit 1
       - name: 수집
         env:
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}

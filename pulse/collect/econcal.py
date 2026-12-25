@@ -169,10 +169,10 @@ def waiting(items: list[dict], built: datetime, now: datetime) -> bool:
 
 
 def carry_past(old: list[dict], new: list[dict], today: date, days: int = 7) -> list[dict]:
-    """새로 만든 일정(앞 2일~)에 지난 일정 파일에서 최근 `days`일 안에 지나간 항목을 이어 붙인다(같은 id는 새 쪽)."""
-    ids = {x.get("id") for x in new}
+    """새로 만든 일정(앞 2일~)에 지난 일정 파일에서 최근 `days`일 안에 지나간 항목을 이어 붙인다(같은 일정은 새 쪽)."""
+    ids = {(x.get("date"), x.get("title")) for x in new}
     lo, t = (today - timedelta(days=days)).isoformat(), today.isoformat()
-    past = [x for x in old if lo <= x.get("date", "") < t and x.get("id") not in ids]
+    past = [x for x in old if lo <= x.get("date", "") < t and (x.get("date"), x.get("title")) not in ids]
     return sorted(past + new, key=lambda x: (x.get("date", ""), x.get("time") if x.get("time") not in (None, "—") else "99"))
 
 
@@ -216,7 +216,7 @@ def add_about(items: list[dict]) -> None:
 
 
 # 결과가 나온 지표: 항목(전월비·전년비·일자리·실업률)마다 이전 → 결과와 높낮이(+1·0·-1). 좋고 나쁨은 판단하지 않는다.
-_PART = re.compile(r"([가-힣A-Za-z]+)\s*(-?\d+(?:\.\d+)?)(만|천)?\s*(%|명)?")
+_PART = re.compile(r"([가-힣A-Za-z]+)\s*([+-]?\d+(?:\.\d+)?)(만|천)?\s*(%|명)?")
 
 
 def _parts(s: str) -> dict:

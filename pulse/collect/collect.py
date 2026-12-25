@@ -626,7 +626,7 @@ def build(st: State, out: Path):
     print("무슨 일(급증 나라):", [(i, [(e[0], e[1], e[2]) for e in cs[i].get("e", [])[:3]]) for i in rank["surge"][:8]])
 
 
-CAL_V = 4  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
+CAL_V = 5  # 일정 형식(해외 중앙은행·이전/결과 수치)이 바뀌면 올려서 6시간 기다리지 않고 다시 만든다
 
 
 def calendar(out: Path) -> bool:
@@ -658,11 +658,11 @@ def calendar(out: Path) -> bool:
         EC.add_values(cal["items"], EC.fetch_bls((y - 1, y)))
     except Exception as e:  # noqa: BLE001 — 수치를 못 받으면 지난 값을 그대로 둔다
         print(f"  ! BLS 수치: {e.__class__.__name__}: {e}")
-        keep = {x.get("id"): x for x in old.get("items", [])}
+        keep = {(x.get("date"), x.get("title")): x for x in old.get("items", [])}
         for x in cal["items"]:
             for k in ("prev", "actual"):
-                if k in keep.get(x["id"], {}):
-                    x[k] = keep[x["id"]][k]
+                if k in keep.get((x["date"], x["title"]), {}):
+                    x[k] = keep[(x["date"], x["title"])][k]
     EC.add_about(cal["items"])
     EC.add_change(cal["items"])
     cal["v"] = CAL_V
