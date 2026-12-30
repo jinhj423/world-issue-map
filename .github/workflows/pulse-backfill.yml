@@ -113,6 +113,7 @@ jobs:
               exit 0
             fi
             python3 pulse/collect/backfill.py merge "$d/weekly.json" weekly-back.json
+            python3 pulse/collect/report.py slim "$d" || rm -f "$d/weeks.json"   # 화면용(실패하면 화면은 weekly.json을 읽는다)
             ( cd "$d"
               git init -q -b pulse-data
               git config user.name "pulse-bot"

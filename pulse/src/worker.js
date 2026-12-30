@@ -280,7 +280,7 @@ function weekHTML(p, iso, wk, hi, nws, wsum = "") {
 }
 
 async function countryPage(req, env, iso) {
-  const [p, d, nws, br, wk, hi, wj] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json"), data("week.json"), data("hist.json"), data("weekly.json")]);
+  const [p, d, nws, br, wk, hi, wj] = await Promise.all([data("pulse.json"), data("detail.json"), data("news.json"), data("brief.json"), data("week.json"), data("hist.json"), weeklyData()]);
   if (!p) return shell(req, env, "월드펄스", "자료를 받지 못했습니다.", `<section class="card prose"><h1>자료를 받지 못했습니다</h1><p class="lead">잠시 뒤 다시 열어 주세요.</p></section>`, "/", { status: 503, robots: "noindex" });
   const m = p.meta[iso];
   if (!m) return shell(req, env, "없는 나라 | 월드펄스", "월드펄스에 없는 나라 코드입니다.", `<section class="card prose"><h1>없는 나라 코드입니다</h1><p class="lead">주소를 확인하거나 <a href="/c/">모든 나라</a>에서 나라를 골라 주세요.</p></section>`, "/c/", { status: 404, robots: "noindex" });
@@ -590,6 +590,10 @@ async function storyPage(req, env, seg, url) {
 }
 
 // ── 주간 리포트(collect/report.py, 월요일마다 지난주) ──
+// 화면용 weeks.json(지난 주들의 나라별 문단을 뺀 것)을 먼저, 없으면 원본 weekly.json
+const weeklyData = async () => (await data("weeks.json")) || data("weekly.json");
+// 자료 기준 해와 다른 해의 주에는 연도를 붙인다
+const weekRange = (w, p) => (p && w.start.slice(0, 4) !== p.asof.slice(0, 4) ? `${w.start.slice(0, 4)}년 ` : "") + mdRange(w.start, w.end);
 const weeksOf = (wj) => Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? -1 : 1));
 const lastMonday = (asof) => { const t = new Date(`${asof.slice(0, 10)}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7) - 7); return t.toISOString().slice(0, 10); };
 // 나라 페이지 '최근 7일 흐름' 위: 가장 최근 주간 리포트의 그 나라 문단(2주 넘게 지난 것은 보이지 않음)
@@ -612,7 +616,7 @@ const weekMonthPath = (months, m) => (months[0] && months[0][0] === m ? "/w/" : 
 
 // 주간 리포트 목록: 한 달이 한 페이지. month가 없으면 최근 달
 async function weekIndex(req, env, month) {
-  const [p, wj, dj, br] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json")]);
+  const [p, wj, dj, br] = await Promise.all([data("pulse.json"), weeklyData(), data("days.json"), data("brief.json")]);
   const months = weekMonths(wj), i = month ? months.findIndex(([m]) => m === month) : 0;
   if (month && !wj) return noData(req, env, "/w/");
   if (i < 0) return shell(req, env, "주간 리포트가 없는 달 | 월드펄스", "이 달의 주간 리포트가 없습니다.", `<section class="card prose"><h1>이 달의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
@@ -635,12 +639,12 @@ async function weekIndex(req, env, month) {
 }
 
 async function weekPage(req, env, start) {
-  const [p, wj, dj, br, st] = await Promise.all([data("pulse.json"), data("weekly.json"), data("days.json"), data("brief.json"), data("stories.json")]);
+  const [p, wj, dj, br, st] = await Promise.all([data("pulse.json"), weeklyData(), data("days.json"), data("brief.json"), data("stories.json")]);
   const ws = weeksOf(wj), w = ws.find((x) => x.start === start);
   if (!wj) return noData(req, env, "/w/");
   if (!w) return shell(req, env, "주간 리포트가 없는 주 | 월드펄스", "이 주의 리포트가 없습니다.", `<section class="card prose"><h1>이 주의 리포트가 없습니다</h1><p class="lead"><a href="/w/">주간 리포트</a>에서 골라 주세요.</p></section>`, "/w/", { status: 404, robots: "noindex" });
   const i = ws.indexOf(w), prev = ws[i - 1], next = ws[i + 1];
-  const origin = originOf(req, env), range = mdRange(w.start, w.end), path = `/w/${w.start}/`;
+  const origin = originOf(req, env), range = weekRange(w, p), path = `/w/${w.start}/`;
   const trail = [["월드펄스", "/"], ["주간 리포트", "/w/"], [range, null]];
   const title = `${range} 세계 이슈 주간 리포트 — ${w.title} | 월드펄스`;
   const desc = clip(`${range} 한 주 세계 이슈: ${w.lead}`, 155);
@@ -666,14 +670,14 @@ async function weekPage(req, env, start) {
   </div>
   ${sts ? `<h2 class="subh gap">이 주 이어진 이슈</h2><ul class="plain wr-s">${sts}</ul>` : ""}
   ${dl ? `<h2 class="subh gap">날짜별 브리핑</h2><p class="wr-d">${dl}</p>` : ""}
-  <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${mdRange(prev.start, prev.end)}</a>` : "<span></span>"}<a href="${weekMonthPath(weekMonths(wj), weekMonth(w))}">${Number(weekMonth(w).slice(5))}월 목록</a>${next ? `<a rel="next" href="/w/${next.start}/">${mdRange(next.start, next.end)} →</a>` : "<span></span>"}</nav>
+  <nav class="dnav" aria-label="다른 주">${prev ? `<a rel="prev" href="/w/${prev.start}/">← ${weekRange(prev, p)}</a>` : "<span></span>"}<a href="${weekMonthPath(weekMonths(wj), weekMonth(w))}">${Number(weekMonth(w).slice(5))}월 목록</a>${next ? `<a rel="next" href="/w/${next.start}/">${weekRange(next, p)} →</a>` : "<span></span>"}</nav>
   <p class="note">제목·흐름·큰 이슈는 Claude(AI)가 이 주의 날짜별 AI 브리핑과 보도 통계, 위키백과 사건을 읽고 새로 쓴 글이라 틀릴 수 있습니다. 기사 수는 GDELT 전 세계 기사(한국 날짜 월~일)이고, 지난주 대비는 하루 평균끼리 비교했습니다. 투자 권유가 아닙니다.${w.days < 7 ? ` 이 주는 기록이 있는 ${w.days}일만 반영했습니다.` : ""}${w.bf ? ` 이 주는 날마다 기록하기 전이라 ${md(w.bf)}에 GDELT 원자료와 위키백과를 다시 받아 같은 방법으로 정리했습니다(날짜별 브리핑은 남기지 않았습니다).` : ""} <a href="/about/">세는 방법과 출처</a></p>
 </article>`;
   return shell(req, env, title, desc, body, path, { ld: [breadcrumb(origin, trail), { ...pageNode(origin, path, "WebPage", title, desc, w.at), datePublished: w.at || w.end }] });
 }
 
 async function sitemap(req, env) {
-  const [p, br, dj, st, wj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json"), data("stories.json"), data("weekly.json")]);
+  const [p, br, dj, st, wj] = await Promise.all([data("pulse.json"), data("brief.json"), data("days.json"), data("stories.json"), weeklyData()]);
   if (!(p && dj && st && wj)) return new Response("unavailable", { status: 503 }); // 반쪽 목록을 주면 검색에서 빠진다
   const today = p.asof.slice(0, 10);
   const weeks = Object.values((wj && wj.weeks) || {}).sort((a, b) => (a.start < b.start ? 1 : -1)).map((w) => [`/w/${w.start}/`, w.at ? w.at.slice(0, 10) : w.end]);
