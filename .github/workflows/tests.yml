@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ["config/**", "scripts/**", "tests/**", "pulse/**", "hub/**", ".github/workflows/tests.yml"]
+    paths: ["config/**", "src/**", "scripts/**", "tests/**", "pulse/**", "hub/**", ".github/workflows/tests.yml"]
 
 jobs:
   test:
@@ -20,6 +20,8 @@ jobs:
           node-version: "22"
       - name: 세계 이슈 지도 경제 일정 고정표
         run: python tests/test_calendar_fixed.py
+      - name: 세계 이슈 지도 (상황판용 작업 결과)
+        run: node --test tests/ops.test.mjs
       - name: 월드펄스 (파이썬)
         run: python -m unittest discover -s pulse/test -q
       - name: 월드펄스 (화면·Worker)
