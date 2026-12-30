@@ -5,6 +5,7 @@
 //   필요한 비밀값: GH_TOKEN (GitHub fine-grained token, 이 저장소 Actions: Read and write)
 // - 검색 유입용 페이지(/c/<나라>/, /about/, /sitemap.xml)는 최신 news.json으로 여기서 그린다(재배포 불필요).
 import { countryPage, econPage, weeklyPage, calendarPage, aboutPage, sitemap, robots, injectHome } from "./pages.js";
+import { opsReport } from "./ops.js";
 
 const REPO = "jinhj423/world-issue-map";
 const WORKFLOW = "update-news.yml";
@@ -517,6 +518,19 @@ export default {
     }
     if (p.startsWith("/api/push/")) {
       try { return await pushApi(request, env, url); } catch (e) { return json({ error: "fail" }, 500); }
+    }
+    // 상황판용: 공개 저장소 예약 작업의 최근 결과. 누가 자주 불러도 GitHub에는 4분에 한 번만 묻는다
+    if (p === "/api/ops") {
+      if (!env.DB) return json({ error: "no db" }, 503);
+      await ensureTables(env.DB);
+      const row = await env.DB.prepare("SELECT v FROM kv WHERE k='ops'").first();
+      let o = null;
+      try { o = row && JSON.parse(row.v); } catch (e) {}
+      if (!o || Date.now() - o.at > 240e3) {
+        o = await opsReport(env.GH_TOKEN);
+        await env.DB.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('ops', ?)").bind(JSON.stringify(o)).run();
+      }
+      return json(o);
     }
     // 점검용: 토큰이 들어 있는지, GitHub이 받아 주는지만 알려 준다(토큰 값은 절대 내보내지 않음)
     if (p === "/api/cron-check") {
