@@ -25,7 +25,7 @@ import translate as TR  # noqa: E402
 KST = ZoneInfo("Asia/Seoul")
 MIN_DAYS = 4
 RETRY = timedelta(hours=1)
-KEEP_WEEKS = 104
+KEEP_WEEKS = 520  # 10년. 줄이면 소급해 둔 옛 주부터 지워진다
 CW_TOP = 30
 CW_CHUNK = 15
 ALWAYS = ["KR", "KP", "US", "CN", "JP", "RU", "UA", "TW", "IL", "IR"]
@@ -234,5 +234,18 @@ def main():
     print(f"weekly.json: {wk} 주간 리포트, 나라 문단 {len(entry['cw'])}곳")
 
 
+def slim(weekly: dict) -> dict:
+    """화면용 weeks.json: 나라별 문단(cw)은 가장 최근 주만 화면에 쓰므로 나머지 주에서는 뺀다(용량 약 70% 감소). 원본은 weekly.json."""
+    ws = weekly.get("weeks") or {}
+    last = max(ws, default=None)
+    return {"v": weekly.get("v", 1), "weeks": {k: v if k == last else {a: b for a, b in v.items() if a != "cw"} for k, v in ws.items()}}
+
+
+def slim_main(folder: Path) -> None:
+    p = folder / "weekly.json"
+    if p.exists():
+        (folder / "weeks.json").write_text(json.dumps(slim(json.loads(p.read_text("utf-8"))), ensure_ascii=False, separators=(",", ":")), "utf-8")
+
+
 if __name__ == "__main__":
-    main()
+    slim_main(Path(sys.argv[2])) if sys.argv[1] == "slim" else main()

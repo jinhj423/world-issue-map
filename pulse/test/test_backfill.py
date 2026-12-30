@@ -129,5 +129,20 @@ class Report(unittest.TestCase):
         self.assertEqual(self.calls, [], "자료가 모자라면 AI를 부르지 않는다")
 
 
+class SlimTest(unittest.TestCase):
+    def test_slim_keeps_country_text_only_for_latest_week(self):
+        w = {"v": 1, "weeks": {k: {"start": k, "title": k, "cw": {"KR": "문단"}} for k in ("2025-01-06", "2026-12-14", "2026-12-21")}}
+        s = BF.R.slim(w)
+        self.assertEqual(sorted(s["weeks"]), sorted(w["weeks"]))
+        self.assertEqual([k for k, v in s["weeks"].items() if v.get("cw")], ["2026-12-21"])
+        self.assertIn("cw", w["weeks"]["2025-01-06"], "원본은 그대로 둔다")
+
+    def test_two_years_of_backfill_survive(self):
+        from datetime import date, timedelta
+        ks = [(date(2024, 12, 30) + timedelta(days=7 * i)).isoformat() for i in range(120)]
+        w, _ = BF.merge({"v": 1, "weeks": {k: {} for k in ks[52:]}}, {"weeks": {k: {"bf": "x"} for k in ks[:52]}})
+        self.assertEqual(sorted(w["weeks"]), ks, "소급한 주가 보관 한도에 밀려 지워지지 않는다")
+
+
 if __name__ == "__main__":
     unittest.main()

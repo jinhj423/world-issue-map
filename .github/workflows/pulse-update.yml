@@ -85,6 +85,7 @@ jobs:
           [ -f pulse-out/hist.json ] && cp pulse-out/hist.json "$d"/
           [ -f pulse-out/days.json ] && cp pulse-out/days.json "$d"/
           for f in stories.json counts.json weekly.json; do if [ -f "pulse-out/$f" ]; then cp "pulse-out/$f" "$d"/; fi; done
+          python3 pulse/collect/report.py slim "$d" || rm -f "$d/weeks.json"   # 화면용(실패하면 화면은 weekly.json을 읽는다)
           cd "$d"
           git init -q -b pulse-data
           git config user.name "pulse-bot"

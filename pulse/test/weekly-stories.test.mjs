@@ -175,3 +175,21 @@ test("주간 리포트 목록은 한 달씩 페이지로 넘긴다(그 주 목�
   assert.match(main(week1), /<a href="\/w\/2026-01\/">1월 목록<\/a>/, "한 주 페이지에서 그 주가 든 달로 돌아간다");
   assert.ok(map.includes("https://wp.test/w/2026-11/<") && map.includes("https://wp.test/w/2026-01/<") && !map.includes("https://wp.test/w/2026-12/<"), "sitemap에 지난달 페이지");
 });
+
+test("화면은 가벼운 weeks.json을 먼저 읽고, 지난 해 주에는 연도를 붙인다(2025년분 소급)", async () => {
+  const wk = (start, end, title) => ({ ...weeklyj.weeks["2026-11-30"], start, end, title, days: 7 });
+  const base = { "pulse.json": pulse, "brief.json": brief, "days.json": daysj, "stories.json": stories };
+  mockFetch({ ...base, "weekly.json": { v: 1, weeks: {} }, "weeks.json": { v: 1, weeks: {
+    "2025-01-06": wk("2025-01-06", "2025-01-12", "지난 해 주"), "2026-11-30": wk("2026-11-30", "2026-12-06", "올해 주") } } });
+  const now = Date.now;
+  Date.now = () => now() + 600_000;
+  const [old, cur] = await Promise.all([get("/w/2025-01-06/"), get("/w/2026-11-30/")]);
+  mockFetch();
+  Date.now = () => now() + 720_000;
+  await get("/w/");
+  Date.now = now;
+  assert.match(old, /<title>2025년 1월 6일~12일 세계 이슈 주간 리포트 — 지난 해 주/);
+  assert.match(old, /rel="next" href="\/w\/2026-11-30\/">11월 30일~12월 6일 →/);
+  assert.match(cur, /<title>11월 30일~12월 6일 세계 이슈/, "올해 주는 그대로");
+  assert.match(cur, /rel="prev" href="\/w\/2025-01-06\/">← 2025년 1월 6일~12일/);
+});
