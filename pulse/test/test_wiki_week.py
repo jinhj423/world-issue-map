@@ -23,6 +23,12 @@ class PlanDays(unittest.TestCase):
         self.assertTrue(got["2026-12-06"] and got["2026-12-04"] and got["2026-12-03"], "저장본이 없는 날은 한 번 받는다")
 
 
+class SourceName(unittest.TestCase):
+    def test_templates_removed_from_source_name(self):
+        _, _, src = W.plain("Something happens. [https://example.com/a (Dhaka Tribune {{small|in Bengali}})]")
+        self.assertEqual(src, [["Dhaka Tribune", "https://example.com/a"]])
+
+
 class Recent(unittest.TestCase):
     def test_two_newest_days_for_ai_input(self):
         news = {"days": [{"date": "2026-12-07", "items": [1]}, {"date": "2026-12-09", "items": [2]}, {"date": "2026-12-08", "items": [3]}]}

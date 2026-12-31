@@ -122,6 +122,21 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
   }));
   ok(r.lower.length === 0, `나라 페이지 인물·장소 소문자 시작 없음 ${JSON.stringify(r.lower.slice(0, 3))}`);
   ok(r.arts, "나라 페이지 최근 기사 목록을 접어 둠");
+  // 첫 화면 밖의 페이지: 어두운 머리에 제목이 들어 있고, 가로로 넘치지 않으며, 공유 단추가 제목과 겹치지 않는다
+  for (const width of [360, 390, 768, 1440]) {
+    const p2 = await b.newPage({ viewport: { width, height: 900 } });
+    for (const path of ["/c/", "/c/us/", "/t/", "/t/war/", "/d/", "/w/", "/s/", "/about/", "/privacy/", "/terms/"]) {
+      await p2.goto(BASE + path, { waitUntil: "networkidle" });
+      const q = await p2.evaluate(() => {
+        const h = document.querySelector(".phead"), s = h && h.querySelector(".share"), box = (e) => e.getBoundingClientRect();
+        const hit = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
+        return { h1: !!(h && h.querySelector("h1")), bg: h && getComputedStyle(h).backgroundColor, w: h && Math.round(box(h).width), vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth,
+          hit: !!s && [...h.querySelectorAll("h1, .crumbs > *")].some((e) => hit(box(e), box(s))) };
+      });
+      ok(q.h1 && q.bg === "rgb(23, 24, 28)" && q.w === q.vw && q.sw <= q.vw && !q.hit, `${path} ${width}px 어두운 머리·가로 넘침·단추 겹침 ${JSON.stringify(q)}`);
+    }
+    await p2.close();
+  }
   await b.close();
   console.log(fail ? `실패 ${fail}건` : "모두 통과");
   process.exit(fail ? 1 : 0);

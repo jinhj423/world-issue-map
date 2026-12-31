@@ -106,7 +106,7 @@ def plain(s: str) -> tuple[str, list[str], list[list[str]]]:
     srcs = []
 
     def ext(m):
-        label = (m.group(2) or "").strip().strip("()").replace("''", "").strip()
+        label = re.sub(r"\{\{[^{}]*\}\}", "", m.group(2) or "").strip().strip("()").replace("''", "").strip()
         srcs.append([label or re.sub(r"^https?://(www\.)?([^/]+).*$", r"\2", m.group(1)), m.group(1)])
         return ""
 
