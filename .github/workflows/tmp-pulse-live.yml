@@ -11,8 +11,8 @@ jobs:
     steps:
       - run: |
           B=https://world-pulse.jinhj423-42b.workers.dev
-          for p in /w/ /w/2025-12/ /w/2025-10/ /w/2025-12-22/ /w/2025-09-15/ /w/2026-12-21/ /c/kr/ /sitemap.xml; do
+          for p in /w/ /w/2025-01/ /w/2025-06/ /w/2024-12-30/ /w/2025-04-21/ /w/2025-06-30/ /w/2025-06-16/ /c/kr/ /sitemap.xml; do
             curl -s -m 30 -o o -w "$p %{http_code} %{size_download} %{time_total}s\n" "$B$p"
             grep -o '<title>[^<]*' o | head -1; grep -o 'class="wk-sum">.\{0,120\}' o | head -1; grep -o 'href="/w/[0-9-]*/">20[^<]*' o | head -4
           done
-          echo "sitemap 2025 주: $(grep -o '/w/2025-[0-9]*-[0-9]*/' o | sort -u | wc -l)"
+          echo "sitemap 2025 주: $(grep -o '/w/202[45]-[0-9]*-[0-9]*/' o | sort -u | wc -l)"
