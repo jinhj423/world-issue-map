@@ -38,8 +38,6 @@ export function privacyBody(email, { analytics = false } = {}) {
   const provs = PROVIDERS.filter((p) => analytics || !p.analytics);
   return `
 <section class="card prose">
-<h1>개인정보처리방침</h1>
-<p class="lead">시행일 ${LAST_UPDATED}</p>
 <p>월드펄스에는 회원 가입·로그인·댓글·문의 양식이 없고, 이름·이메일·전화번호 같은 개인정보를 직접 받지 않습니다. 다만 웹사이트가 열리려면 접속 정보가 사이트를 실어 나르는 업체에 전달됩니다. 그 내용을 아래에 적습니다.</p>
 <h2>1. 직접 받는 개인정보</h2>
 <p>없습니다.</p>
@@ -66,8 +64,6 @@ export function privacyBody(email, { analytics = false } = {}) {
 export function termsBody(email) {
   return `
 <section class="card prose">
-<h1>이용약관</h1>
-<p class="lead">시행일 ${LAST_UPDATED}</p>
 <h2>1. 서비스</h2>
 <p>월드펄스는 GDELT 프로젝트가 공개하는 전 세계 기사 목록으로 나라별 보도량을 세어 보여 주는 무료 웹사이트입니다. 위키백과 주요 사건을 AI로 옮긴 문장과, 기사 제목을 재료로 AI가 새로 쓴 요약을 함께 싣습니다.</p>
 <h2>2. 정보의 성격</h2>

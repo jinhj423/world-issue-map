@@ -400,7 +400,8 @@
   const wtext = (it) => `${esc(it.ko || it.text)}${it.ko ? ` <button type="button" class="orig" aria-expanded="false">원문</button><span class="en" hidden>${esc(it.text)}</span>` : ""}`;
   // 배경: 그 사건 위키백과 문서의 첫 문단(번역이 있으면 한국어), 펼쳐 보기
   const bgHTML = (it) => (it.bg ? `<details class="wbg"><summary>배경 보기</summary><p>${esc(it.bgk || it.bg)}</p>${it.wu ? `<a href="${esc(safeUrl(it.wu))}" rel="noopener" target="_blank">위키백과 문서: ${esc(it.wt)}</a>` : ""}</details>` : "");
-  const srcLinks = (src) => (src || []).map(([l, u]) => ` <a class="srcl" href="${esc(safeUrl(u))}" rel="nofollow noopener" target="_blank">${esc(l)}</a>`).join("");
+  const srcName = (l) => String(l).replace(/\{\{[^{}]*\}\}/g, "").trim() || "출처";
+  const srcLinks = (src) => (src || []).map(([l, u]) => ` <a class="srcl" href="${esc(safeUrl(u))}" rel="nofollow noopener" target="_blank">${esc(srcName(l))}</a>`).join("");
 
   // 크게 바뀐 나라
   function miniRows(list, cols, empty) {
