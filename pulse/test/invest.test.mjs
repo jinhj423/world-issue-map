@@ -34,8 +34,8 @@ test("일정 자료가 없어도 투자자판이 열린다", () => {
 });
 
 test("세 칸 틀: 이슈·일정·위험 신호가 투자자판 전용(.inv) 안에 있고, 옛 아래쪽 칸은 없다", () => {
-  const top = (home.match(/<section class="card full inv invtop"[\s\S]*?\n  <\/section>/) || [""])[0];
-  for (const id of ["iss", "cal-list", "alerts", "risk", "ilead"]) assert.match(top, new RegExp(`id="${id}"`), id);
+  const top = (home.match(/<section class="card full inv invtop[^"]*"[\s\S]*?\n  <\/section>/) || [""])[0];
+  for (const id of ["iss", "cal-list", "alerts", "risk"]) assert.match(top, new RegExp(`id="${id}"`), id);
   assert.equal((home.match(/id="cal-list"/g) || []).length, 1);
   assert.equal((home.match(/id="alerts"/g) || []).length, 1);
 });

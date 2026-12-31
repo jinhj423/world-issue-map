@@ -1,4 +1,4 @@
-// 월드펄스 첫 화면(A2안 한 화면 대시보드, 2026-11-19). 자료: /data/pulse.json(나라별 지수·사건 묶음), /data/brief.json(AI 세계 브리핑·나라별 요약),
+// 월드펄스 첫 화면(A-1 지도 무대, 2026-12-31). 자료: /data/pulse.json(나라별 지수·사건 묶음), /data/brief.json(AI 세계 브리핑·나라별 요약),
 // /data/news.json(위키백과 주요 사건, CC BY-SA 4.0), /data/calendar.json(투자자판 경제 일정).
 // 숫자 출처: GDELT 15분 파일(GKG·사건)을 월드펄스 수집기(pulse/collect)가 센 값. 시세·기사 제목은 쓰지 않는다.
 (() => {
@@ -86,14 +86,14 @@
     return Object.keys(P.countries).filter((i) => P.countries[i].ir != null && P.countries[i].ir >= 1.6 && P.countries[i].i >= 50)
       .sort((a, b) => P.countries[b].ir - P.countries[a].ir).slice(0, 15);
   }
-  // 지도 색: 값이 있는 나라들 사이의 순위(분위)로 7단계 — 큰 나라 몇 곳에 색이 몰리지 않게
+  // 지도 색: 값이 있는 나라들 사이의 순위로 7단계. 어두운 무대에서 흰 나라가 너무 많지 않게 위 단계일수록 좁게(맨 위는 상위 약 8%)
   let LV = {};
   function computeLevels() {
     LV = {};
     const min = cat === "all" ? (ED === "invest" ? 10 : 20) : 5;
     const xs = Object.keys(P.countries).filter((i) => (cat === "all" ? P.countries[i][CFG.n] : (P.countries[i].c || {})[cat] || 0) >= min)
       .sort((a, b) => value(a) - value(b));
-    xs.forEach((iso, k) => { LV[iso] = Math.min(STEPS - 1, Math.floor((STEPS * k) / Math.max(1, xs.length))); });
+    xs.forEach((iso, k) => { LV[iso] = Math.min(STEPS - 1, Math.floor(STEPS * (k / Math.max(1, xs.length)) ** 1.8)); });
   }
 
   // 분야 단추
@@ -210,7 +210,7 @@
   function renderKpis() {
     const top = (P.rank[CFG.rank] || [])[0], sgs = surgeList();
     const cats = P[CFG.cats].map((k) => [k, P.global.c[k] || 0]).sort((a, b) => b[1] - a[1]);
-    const who = (iso, tail) => `<a class="kv" href="/c/${iso.toLowerCase()}/">${flag(iso)}${esc(name(iso))}${tail}</a>`;
+    const who = (iso, tail) => `<a class="kv" href="/c/${iso.toLowerCase()}/">${esc(name(iso))}${tail}</a>`;
     const cell = (l, v) => `<div class="kc"><span class="kl">${esc(l)}</span>${v}</div>`;
     if (ED === "invest") {
       const nb = nextBig()[0], mv = mktMove()[0], al = (P.rank.alert || []).length;
@@ -232,25 +232,36 @@
       cell("가장 많이 다룬 분야", cats[0] ? `<span class="kv">${esc(P.cats[cats[0][0]])} <small>기사의 ${Math.round((100 * cats[0][1]) / Math.max(1, P.global.n))}%</small></span>` : `<span class="kv">없음</span>`),
     ].join("");
   }
-  // AI 브리핑: 첫 줄은 크게, 그 나라 기사 수·평소 대비·가장 늘어난 사건을 붙이고, 나머지는 국기와 한 줄씩.
-  // 숫자는 늘 일반판 기준(그 나라 전체 기사)이다. worker.js briefBody와 같은 모양.
+  // 머리의 첫 뉴스(일반판): 큰 제목과 그 나라 기사 수·평소 대비·가장 늘어난 사건. worker.js sayHTML과 같은 모양.
+  function renderSay(it) {
+    const iso = (it.c || []).find((x) => P.countries[x]);
+    const c = iso && P.countries[iso], ev = iso && evTop(iso);
+    const chips = c ? `<p class="bl-c"><a class="bl-chip" href="/c/${iso.toLowerCase()}/">${esc(name(iso))} ${fmt(c.n)}건</a><span class="bl-chip">평소 <b class="${upDown(c.r)}">${rtxt(c.r)}</b></span>${ev ? `<span class="bl-chip">${esc(evName(ev[0]))} <b class="up">${ev[3] != null && (ev[3] < 1 || ev[2] >= 10) ? `${fmt(ev[1])}건, ${evRatio(ev[2], ev[3])}` : rtxt(ev[2])}</b></span>` : ""}</p>` : "";
+    $("#say").innerHTML = `<p class="say-k">${(it.c || []).slice(0, 2).map((i) => flag(i)).join("")}<span>${it.k ? `${esc(it.k)}, ` : ""}오늘 가장 많이 보도된 일</span></p><p class="bl-t${it.t.length > 48 ? " long" : ""}">${esc(it.t)}</p>${chips}`;
+  }
+  // AI 브리핑 목록: 일반판은 첫 뉴스가 머리에 있어 둘째부터, 투자자판은 처음부터. worker.js briefBody와 같은 모양.
   function renderBrief() {
     const box = $("#brief-body");
     const xs = (B && B.world && B.world.items) || [];
     $("#brief-at").textContent = B && B.at ? `AI 정리 ${B.at.slice(11, 16)}` : "";
+    $("#h-brief").textContent = ED === "invest" ? "오늘 많이 보도된 일" : "이어서 많이 보도된 일";
     if (!xs.length) {
-      if (!box.querySelector(".bl-t")) box.innerHTML = `<p class="state">${B ? "AI 브리핑을 준비하는 중입니다. 2시간마다 새로 씁니다." : "AI 브리핑을 받는 중"}</p>`;
+      if (!box.querySelector(".bl-l")) box.innerHTML = `<p class="state">${B ? "AI 브리핑을 준비하는 중입니다. 2시간마다 새로 씁니다." : "AI 브리핑을 받는 중"}</p>`;
       return;
     }
-    const [it, ...rest] = xs;
-    const iso = (it.c || []).find((x) => P.countries[x]);
-    const c = iso && P.countries[iso], ev = iso && evTop(iso);
-    const chips = c ? `<div class="bl-c"><a class="bl-chip" href="/c/${iso.toLowerCase()}/">${flag(iso)}${esc(name(iso))} ${fmt(c.n)}건</a><span class="bl-chip ${upDown(c.r)}">평소 ${rtxt(c.r)}</span>${ev ? `<span class="bl-chip up">${esc(evName(ev[0]))} ${ev[3] != null && (ev[3] < 1 || ev[2] >= 10) ? `${fmt(ev[1])}건, ${evRatio(ev[2], ev[3])}` : rtxt(ev[2])}</span>` : ""}</div>` : "";
+    if (ED === "general") renderSay(xs[0]);
     const fl = (x) => (x.c || []).slice(0, 2).map((i) => flag(i)).join("") || GLOBE;
-    box.innerHTML = `${it.k ? `<span class="bl-k">${esc(it.k)}</span>` : ""}<p class="bl-t">${esc(it.t)}</p>${chips}<ul class="bl-l">${rest.map((x) => {
+    box.innerHTML = `<ul class="bl-l">${xs.slice(ED === "invest" ? 0 : 1).map((x) => {
       const j = (x.c || []).find((y) => P.countries[y]);
-      return `<li><span class="bl-f">${fl(x)}</span><span>${x.k ? `<span class="bl-k">${esc(x.k)}</span>` : ""}${j ? `<a href="/c/${j.toLowerCase()}/">${esc(x.t)}</a>` : esc(x.t)}</span></li>`;
+      return `<li><span class="bl-f">${fl(x)}${x.k ? `<span class="bl-k">${esc(x.k)}</span>` : ""}</span>${j ? `<a href="/c/${j.toLowerCase()}/">${esc(x.t)}</a>` : esc(x.t)}</li>`;
     }).join("")}</ul>`;
+  }
+  // 나라별 한 줄: 순위 순 6곳(한국·브리핑에 나온 나라는 빼고). worker.js lineRows와 같은 모양.
+  function renderLines() {
+    if (!B || !B.countries) return;
+    const used = new Set(["KR", ...((B.world && B.world.items) || []).flatMap((x) => x.c || [])]);
+    $("#lines").innerHTML = (P.rank[CFG.rank] || []).filter((i) => !used.has(i) && (B.countries[i] || {}).s).slice(0, 6)
+      .map((i) => `<li>${flag(i)}<span><a href="/c/${i.toLowerCase()}/">${esc(name(i))}</a> ${esc(B.countries[i].s)}</span></li>`).join("");
   }
   // 한국은 지금: 순위·평소 대비 한 줄과 한국 AI 요약
   function renderKorea() {
@@ -259,7 +270,7 @@
     const rk = (P.rank[CFG.rank] || []).indexOf("KR");
     const ai = B && (B.countries || {}).KR;
     box.hidden = false;
-    box.innerHTML = `<div class="kb-h">${flag("KR")}<h2 id="h-kr">한국은 지금</h2><span class="kb-n">${rk >= 0 ? `${rk + 1}위` : "순위 밖"} <b class="${upDown(c[CFG.r])}">${rtxt(c[CFG.r])}</b></span></div><p class="kb-t">${ai && ai.s ? esc(ai.s) : "AI 요약을 준비하는 중입니다."}</p><a class="kb-go" href="/c/kr/">한국 페이지</a>`;
+    box.innerHTML = `<h2 id="h-kr">한국은 지금</h2><p class="hint">${rk >= 0 ? `보도 순위 ${rk + 1}위` : "순위 밖"}, 평소 <b class="${upDown(c[CFG.r])}">${rtxt(c[CFG.r])}</b></p><p class="kb-t">${ai && ai.s ? esc(ai.s) : "AI 요약을 준비하는 중입니다."}</p>${ai && (ai.pts || []).length ? `<ul class="kb-p">${ai.pts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<a class="kb-go" href="/c/kr/">한국 페이지</a>`;
   }
   // 내 관심 나라(public/fav.js가 이 기기에 저장): 홈 위쪽 한 줄 띠. 없으면 고르는 법만 짧게.
   const STAR = `<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.62l-5.1 2.68.98-5.68L3.75 9.6l5.7-.83z"/></svg>`;
@@ -301,7 +312,7 @@
       return `<li data-iso="${iso}">${cname(iso)}${v}${ch[iso] ? `<p class="fv-chs">${ch[iso]}</p>` : ""}${ai && ai.s ? `<p class="fv-s">${esc(ai.s)}</p>` : ""}</li>`;
     }).join("")}</ul>`;
   }
-  // 평소보다 크게 늘어난 곳: 배수 막대 + 늘어난 사건과 기사 수 한 줄
+  // 평소보다 크게 늘어난 곳: 배수 + 늘어난 사건과 기사 수 한 줄
   function renderSurge() {
     const xs = surgeList().slice(0, 6), ol = $("#surge");
     if (!xs.length) {
@@ -311,12 +322,12 @@
     ol.innerHTML = xs.map(surgeRow).join("");
   }
   function surgeRow(iso) {
-    const c = P.countries[iso], w = why(iso), max = P.countries[surgeList()[0]][CFG.r] || 1;
-    return `<li data-iso="${iso}"><a class="sg-r" href="/c/${iso.toLowerCase()}/">${flag(iso)}<span class="sg-n">${esc(name(iso))}</span><span class="sg-b" aria-hidden="true"><i style="width:${((100 * c[CFG.r]) / max).toFixed(1)}%"></i></span><b class="up">${rtxt(c[CFG.r])}</b></a><p class="sg-w">${w ? `${esc(w)}, ` : ""}${esc(CFG.art)} ${fmt(c[CFG.n])}건</p></li>`;
+    const c = P.countries[iso], w = why(iso);
+    return `<li data-iso="${iso}"><a class="sg-r" href="/c/${iso.toLowerCase()}/">${flag(iso)}<span class="sg-n">${esc(name(iso))}</span><b class="up">${rtxt(c[CFG.r])}</b></a><p class="sg-w">${w ? `${esc(w)}, ` : ""}${esc(CFG.art)} ${fmt(c[CFG.n])}건</p></li>`;
   }
 
   // 세 칸 높이 맞추기: 칸이 나란히 놓였을 때(PC·태블릿 가로) 가장 긴 칸 높이에 맞춰 짧은 칸에 내용을 한 줄씩 더 채운다.
-  // 브리핑 → 나라별 AI 한 줄, 가운데 → 평소보다 늘어난 곳, 오른쪽 → 한국 이슈 → 순위. 넘치면 마지막 줄을 뺀다.
+  // 가운데 → 평소보다 늘어난 곳, 오른쪽 → 순위. 넘치면 마지막 줄을 뺀다(브리핑 칸은 채우지 않는다).
   // 채운 줄은 data-x로 표시해 다시 맞출 때(자료 갱신·창 크기 변경·분야 바꿈) 지우고 새로 잰다.
   function fitCols() {
     const dash = $(".dash");
@@ -329,7 +340,7 @@
     dash.classList.add("fit");
     const hgt = (c) => c.getBoundingClientRect().height;
     const target = Math.max(...cols.map(hgt));
-    [briefMore(), surgeMore(), rightMore()].forEach((add, i) => {
+    [() => null, surgeMore(), rankMore()].forEach((add, i) => {
       for (let n = 0; n < 30 && hgt(cols[i]) < target - 2; n++) {
         const undo = add();
         if (!undo) break;
@@ -339,29 +350,6 @@
     dash.classList.remove("fit");
   }
   const mark = (el) => { el.dataset.x = "1"; return el; };
-  function briefMore() {
-    const used = new Set(["KR"]);
-    for (const it of (B && B.world && B.world.items) || []) for (const c of it.c || []) used.add(c);
-    const xs = (P.rank[CFG.rank] || []).filter((iso) => !used.has(iso) && B && B.countries && (B.countries[iso] || {}).s).slice(0, 12);
-    let i = 0;
-    return () => {
-      if (i >= xs.length) return null;
-      const body = $("#brief-body");
-      let ul = body.querySelector(".bl-x"), made = null;
-      if (!ul) {
-        made = mark(document.createElement("div"));
-        made.className = "bl-xw";
-        made.innerHTML = `<h3 class="bl-xh">나라별 AI 한 줄</h3><ul class="bl-x"></ul>`;
-        body.appendChild(made);
-        ul = made.querySelector("ul");
-      }
-      const iso = xs[i++];
-      const li = mark(document.createElement("li"));
-      li.innerHTML = `${flag(iso)}<span><a href="/c/${iso.toLowerCase()}/">${esc(name(iso))}</a> ${esc(B.countries[iso].s)}</span>`;
-      ul.appendChild(li);
-      return () => { li.remove(); if (made) made.remove(); i--; };
-    };
-  }
   function surgeMore() {
     const xs = surgeList(), ol = $("#surge");
     let i = ol.querySelectorAll("li[data-iso]").length;
@@ -372,19 +360,10 @@
       return () => { li.remove(); i--; };
     };
   }
-  function rightMore() {
-    const pts = ((B && B.countries && B.countries.KR) || {}).pts || [];
-    const box = $("#korea"), ol = $("#rank"), ord = order();
-    let p = 0, r = ol.querySelectorAll("li[data-iso]").length;
+  function rankMore() {
+    const ol = $("#rank"), ord = order();
+    let r = ol.querySelectorAll("li[data-iso]").length;
     return () => {
-      if (!box.hidden && p < pts.length) {
-        let ul = box.querySelector(".kb-p"), made = null;
-        if (!ul) { made = ul = mark(document.createElement("ul")); ul.className = "kb-p"; box.insertBefore(ul, box.querySelector(".kb-go")); }
-        const li = document.createElement("li");
-        li.textContent = pts[p++];
-        ul.appendChild(li);
-        return () => { li.remove(); if (made) made.remove(); p--; };
-      }
       if (ol.querySelector(".gap") || r >= Math.min(ord.length, 20)) return null;
       ol.insertAdjacentHTML("beforeend", rankRow(ord[r], r));
       r++;
@@ -479,6 +458,7 @@
     renderLead();
     fitInv();
     renderBrief();
+    renderLines();
     renderKorea();
     renderFavs();
     fitCols();
@@ -954,7 +934,7 @@
     paintMap();
     renderPins();
     renderFavs();
-    if (first) { renderKpis(); renderBrief(); renderKorea(); renderMoves(); renderAlert(); renderMultiples(); renderCal(); renderInv(); renderLead(); }
+    if (first) { renderKpis(); renderBrief(); renderLines(); renderKorea(); renderMoves(); renderAlert(); renderMultiples(); renderCal(); renderInv(); renderLead(); }
     fitInv();
     fitCols();
   }

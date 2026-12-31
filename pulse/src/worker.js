@@ -129,7 +129,7 @@ function investKpi(p, cal) {
   const cell = (l, v) => `<div class="kc"><span class="kl">${esc(l)}</span>${v}</div>`;
   return [
     cell("다음 중요 일정", nb ? `<a class="kv" href="#cal-${esc(nb.id)}">${esc(nb.title)} <small>${n === 0 ? "오늘" : n === 1 ? "내일" : `D-${n}`}</small></a>` : `<span class="kv">${cal ? "3주 안에 없음" : "받는 중"}</span>`),
-    cell(ED.invest.topT, top ? `<a class="kv" href="/c/${top.toLowerCase()}/">${flag(top, false)}${koName(p, top)} <small>${fmt(p.countries[top].i)}건</small></a>` : `<span class="kv">없음</span>`),
+    cell(ED.invest.topT, top ? `<a class="kv" href="/c/${top.toLowerCase()}/">${koName(p, top)} <small>${fmt(p.countries[top].i)}건</small></a>` : `<span class="kv">없음</span>`),
     !mv ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">계산 중</span>`)
       : mv[1] >= 1.05 ? cell("어제보다 가장 늘어난 시장 분야", `<span class="kv">${esc(p.cats[mv[0]])} <small class="up">${mv[1].toFixed(1)}배</small></span>`)
       : mv[1] >= 0.95 ? cell("시장 분야 기사, 어제 대비", `<span class="kv">어제와 비슷 <small>가장 높은 ${esc(p.cats[mv[0]])} ${mv[1].toFixed(2)}배</small></span>`)
@@ -143,7 +143,7 @@ export function kpiStrip(p, ed, cal) {
   const e = ED[ed];
   const top = (p.rank[e.rank] || [])[0], sgs = surgeOf(p, ed);
   const cats = p[e.cats].map((k) => [k, p.global.c[k] || 0]).sort((a, b) => b[1] - a[1]);
-  const who = (iso, tail) => `<a class="kv" href="/c/${iso.toLowerCase()}/">${flag(iso, false)}${koName(p, iso)}${tail}</a>`;
+  const who = (iso, tail) => `<a class="kv" href="/c/${iso.toLowerCase()}/">${koName(p, iso)}${tail}</a>`;
   const cell = (l, v) => `<div class="kc"><span class="kl">${esc(l)}</span>${v}</div>`;
   return [
     cell("24시간 전 세계 기사", `<span class="kv">${fmt(p.global.n)}</span>`),
@@ -153,36 +153,49 @@ export function kpiStrip(p, ed, cal) {
   ].join("");
 }
 
-// AI 브리핑 — 서버에서 그려 둔다(검색·광고 심사가 읽는 우리 글). app.js renderBrief와 같은 모양.
-function briefBody(p, br) {
-  const [it, ...rest] = br.world.items;
+// 머리의 첫 뉴스(일반판) — app.js renderSay와 같은 모양. 숫자는 그 나라 전체 기사 기준.
+export function sayHTML(p, br) {
+  const it = br.world.items[0];
   const iso = (it.c || []).find((x) => p.countries[x]);
   const c = iso && p.countries[iso], ev = iso && evTop(p, iso);
-  const chips = c ? `<div class="bl-c"><a class="bl-chip" href="/c/${iso.toLowerCase()}/">${flag(iso, false)}${koName(p, iso)} ${fmt(c.n)}건</a><span class="bl-chip ${upDown(c.r)}">평소 ${rtxt(c.r)}</span>${ev ? `<span class="bl-chip up">${esc(evNm(p, ev[0]))} ${ev[3] != null && (ev[3] < 1 || ev[2] >= 10) ? `${fmt(ev[1])}건, ${evRatio(ev[2], ev[3])}` : rtxt(ev[2])}</span>` : ""}</div>` : "";
+  const chips = c ? `<p class="bl-c"><a class="bl-chip" href="/c/${iso.toLowerCase()}/">${koName(p, iso)} ${fmt(c.n)}건</a><span class="bl-chip">평소 <b class="${upDown(c.r)}">${rtxt(c.r)}</b></span>${ev ? `<span class="bl-chip">${esc(evNm(p, ev[0]))} <b class="up">${ev[3] != null && (ev[3] < 1 || ev[2] >= 10) ? `${fmt(ev[1])}건, ${evRatio(ev[2], ev[3])}` : rtxt(ev[2])}</b></span>` : ""}</p>` : "";
+  return `<p class="say-k">${(it.c || []).slice(0, 2).map((i) => flag(i, false)).join("")}<span>${it.k ? `${esc(it.k)}, ` : ""}오늘 가장 많이 보도된 일</span></p><p class="bl-t${it.t.length > 48 ? " long" : ""}">${esc(it.t)}</p>${chips}`;
+}
+
+// AI 브리핑 목록 — 서버에서 그려 둔다(검색·광고 심사가 읽는 우리 글). app.js renderBrief와 같은 모양.
+// 일반판은 첫 뉴스가 머리에 있으므로 둘째부터, 투자자판은 머리가 시장 요약이라 처음부터.
+export function briefBody(p, br, ed) {
   const fl = (x) => (x.c || []).slice(0, 2).map((i) => flag(i, false)).join("") || GLOBE;
-  return `${it.k ? `<span class="bl-k">${esc(it.k)}</span>` : ""}<p class="bl-t">${esc(it.t)}</p>${chips}<ul class="bl-l">${rest.map((x) => {
+  return `<ul class="bl-l">${br.world.items.slice(ed === "invest" ? 0 : 1).map((x) => {
     const j = (x.c || []).find((y) => p.countries[y]);
-    return `<li><span class="bl-f">${fl(x)}</span><span>${x.k ? `<span class="bl-k">${esc(x.k)}</span>` : ""}${j ? `<a href="/c/${j.toLowerCase()}/">${esc(x.t)}</a>` : esc(x.t)}</span></li>`;
+    return `<li><span class="bl-f">${fl(x)}${x.k ? `<span class="bl-k">${esc(x.k)}</span>` : ""}</span>${j ? `<a href="/c/${j.toLowerCase()}/">${esc(x.t)}</a>` : esc(x.t)}</li>`;
   }).join("")}</ul>`;
+}
+
+// 나라별 한 줄(순위 순 6곳, 한국·브리핑에 나온 나라는 빼고) — app.js renderLines와 같은 모양
+export function lineRows(p, br, ed) {
+  const used = new Set(["KR", ...((br && br.world && br.world.items) || []).flatMap((x) => x.c || [])]);
+  const cs = (br && br.countries) || {};
+  return (p.rank[ED[ed].rank] || []).filter((i) => !used.has(i) && (cs[i] || {}).s).slice(0, 6)
+    .map((i) => `<li>${flag(i, false)}<span><a href="/c/${i.toLowerCase()}/">${koName(p, i)}</a> ${esc(cs[i].s)}</span></li>`).join("");
 }
 
 // 평소보다 크게 늘어난 곳 — app.js renderSurge와 같은 모양
 function surgeRows(p, ed) {
   const e = ED[ed], xs = surgeOf(p, ed).slice(0, 6);
   if (!xs.length) return "";
-  const max = Math.max(...xs.map((i) => p.countries[i][e.r] || 0));
   return xs.map((iso) => {
     const c = p.countries[iso], ev = evTop(p, iso);
-    return `<li data-iso="${iso}"><a class="sg-r" href="/c/${iso.toLowerCase()}/">${flag(iso, false)}<span class="sg-n">${koName(p, iso)}</span><span class="sg-b" aria-hidden="true"><i style="width:${((100 * c[e.r]) / max).toFixed(1)}%"></i></span><b class="up">${rtxt(c[e.r])}</b></a><p class="sg-w">${ev ? `${esc(evNm(p, ev[0]))} 늘어남, ` : ""}${ed === "invest" ? "시장 기사" : "기사"} ${fmt(c[e.n])}건</p></li>`;
+    return `<li data-iso="${iso}"><a class="sg-r" href="/c/${iso.toLowerCase()}/">${flag(iso, false)}<span class="sg-n">${koName(p, iso)}</span><b class="up">${rtxt(c[e.r])}</b></a><p class="sg-w">${ev ? `${esc(evNm(p, ev[0]))} 늘어남, ` : ""}${ed === "invest" ? "시장 기사" : "기사"} ${fmt(c[e.n])}건</p></li>`;
   }).join("");
 }
 
 // 한국은 지금 — app.js renderKorea와 같은 모양
-function koreaBand(p, br, ed) {
+export function koreaBand(p, br, ed) {
   const e = ED[ed], c = p.countries.KR;
   const rk = (p.rank[e.rank] || []).indexOf("KR");
   const ai = br && (br.countries || {}).KR;
-  return `<div class="kb-h">${flag("KR", false)}<h2 id="h-kr">한국은 지금</h2><span class="kb-n">${rk >= 0 ? `${rk + 1}위` : "순위 밖"} <b class="${upDown(c[e.r])}">${rtxt(c[e.r])}</b></span></div><p class="kb-t">${ai && ai.s ? esc(ai.s) : "AI 요약을 준비하는 중입니다."}</p><a class="kb-go" href="/c/kr/">한국 페이지</a>`;
+  return `<h2 id="h-kr">한국은 지금</h2><p class="hint">${rk >= 0 ? `보도 순위 ${rk + 1}위` : "순위 밖"}, 평소 <b class="${upDown(c[e.r])}">${rtxt(c[e.r])}</b></p><p class="kb-t">${ai && ai.s ? esc(ai.s) : "AI 요약을 준비하는 중입니다."}</p>${ai && (ai.pts || []).length ? `<ul class="kb-p">${ai.pts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<a class="kb-go" href="/c/kr/">한국 페이지</a>`;
 }
 
 async function homePage(req, env, ed) {
@@ -216,7 +229,10 @@ async function homePage(req, env, ed) {
     .on(`.tabs a[data-ed="${ed}"]`, { element(el) { el.setAttribute("aria-current", "page"); } })
     .on("#asof", { element(el) { if (p) el.setInnerContent(`${clockKo(p.asof)} 기준`); } })
     .on("#kpis", { element(el) { if (p) el.setInnerContent(kpiStrip(p, ed, cal), { html: true }); } })
-    .on("#brief-body", { element(el) { if (hasW) el.setInnerContent(briefBody(p, br), { html: true }); } })
+    .on("#brief-body", { element(el) { if (hasW) el.setInnerContent(briefBody(p, br, ed), { html: true }); } })
+    .on("#h-brief", { element(el) { if (ed === "invest") el.setInnerContent("오늘 많이 보도된 일"); } })
+    .on("#say", { element(el) { if (hasW && ed === "general") el.setInnerContent(sayHTML(p, br), { html: true }); } })
+    .on("#lines", { element(el) { if (p) el.setInnerContent(lineRows(p, br, ed), { html: true }); } })
     .on("#brief-at", { element(el) { if (hasW && br.at) el.setInnerContent(`AI 정리 ${String(br.at).slice(11, 16)}`); } })
     .on("#surge", { element(el) { const r = p && surgeRows(p, ed); if (r) el.setInnerContent(r, { html: true }); } })
     .on("#korea", { element(el) { if (hasK) { el.removeAttribute("hidden"); el.setInnerContent(koreaBand(p, br, ed), { html: true }); } } })
@@ -239,12 +255,12 @@ function shell(req, env, title, desc, body, canonical, { status = 200, robots = 
   const origin = originOf(req, env);
   return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(origin + canonical)}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${shareTags(origin, canonical, robots)}<meta name="theme-color" content="#FFFFFF">${ld.length ? ldScript(ld) : ""}
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website">${shareTags(origin, canonical, robots)}<meta name="theme-color" content="#17181C">${ld.length ? ldScript(ld) : ""}
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("wp-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
 <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="월드펄스"><meta name="mobile-web-app-capable" content="yes"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap">
 <link rel="stylesheet" href="/app.css"><script src="/theme.js" defer></script><script src="/pwa.js" defer></script><script src="/fav.js" defer></script><script src="/share.js" defer></script><link rel="alternate" type="application/rss+xml" title="월드펄스 날짜별 세계 이슈" href="/feed.xml">${scripts.map((x) => `<script src="${x}" defer></script>`).join("")}</head><body class="page">
-<header class="top"><div class="bar"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30">월드펄스</a><nav class="tabs" aria-label="화면 고르기">${TABS.map(([h, l, t]) => `<a href="${h}"${t ? ` title="${t}"` : ""}${canonical === h || (h === "/w/" && /^\/w\//.test(canonical || "")) ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></header>
+<header class="top night"><div class="bar"><a class="brand" href="/">월드<b>펄스</b></a><nav class="tabs" aria-label="화면 고르기">${TABS.map(([h, l, t]) => `<a href="${h}"${t ? ` title="${t}"` : ""}${canonical === h || (h === "/w/" && /^\/w\//.test(canonical || "")) ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><div class="tools"><a class="about" href="/about/">방법과 출처</a><button type="button" class="theme inst" id="install" aria-label="앱으로 설치" title="앱으로 설치" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg></button><button type="button" class="theme" id="theme" aria-label="어두운 화면으로 바꾸기" title="어두운 화면으로 바꾸기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div></div></header>
 <main class="wrap">${body}</main>
 <footer class="foot"><p>보도량 자료 <a href="https://www.gdeltproject.org/">The GDELT Project</a>. 기사 수와 분야는 GDELT가 분류한 값을 월드펄스가 다시 센 것입니다. 사건 종류 GDELT 사건 자료, 주요 사건 문장 위키백과(CC BY-SA 4.0). 국기 그림 <a href="https://github.com/lipis/flag-icons">flag-icons</a>(MIT), 지도 Natural Earth.</p>${FOOT_LINKS}</footer>
 ${beaconTag(env)}</body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=120" } });
