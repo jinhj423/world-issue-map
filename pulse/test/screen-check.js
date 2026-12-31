@@ -31,6 +31,42 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
       await pg.close();
     }
   }
+  // 지도 무대(2026-12-31 A-1): 두 판·두 모드에서 넘침 없음, 글이 숫자판·지도 이름표와 겹치지 않음, 숫자판이 본문과 같은 바탕으로 이어짐
+  const cases = [];
+  for (const vw of [360, 390, 768, 1024, 1200, 1440, 1920]) for (const path of ["/", "/invest/"]) for (const scheme of ["light", "dark"]) cases.push([vw, path, scheme]);
+  const stage = async ([vw, path, scheme]) => {
+    const pg = await b.newPage({ viewport: { width: vw, height: 900 }, colorScheme: scheme });
+    const errs = [];
+    pg.on("pageerror", (e) => errs.push(e.message));
+    await pg.goto(BASE + path, { waitUntil: "networkidle" });
+    await pg.waitForTimeout(500);
+    const r = await pg.evaluate(() => {
+      const q = (s) => document.querySelector(s), R = (e) => e.getBoundingClientRect();
+      const hit = (a, z) => a.width && z.width && a.left < z.right - 1 && z.left < a.right - 1 && a.top < z.bottom - 1 && z.top < a.bottom - 1;
+      const say = R(q(".say")), kp = R(q("#kpis")), bar = R(q(".bar"));
+      const texts = [...q("#say").children].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+      const lum = (c) => { const [x, y, z] = c.match(/[\d.]+/g).map(Number); return 0.3 * x + 0.59 * y + 0.11 * z; };
+      return {
+        sw: document.documentElement.scrollWidth,
+        hit: [hit(say, kp), hit(say, bar), hit(R(q("#legend")), kp), ...[...document.querySelectorAll(".pin span")].map((p) => texts.some((t) => hit(R(p), t)) || hit(R(p), kp))].filter(Boolean).length,
+        clip: [...document.querySelectorAll("#kpis .kv, .tabs a")].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+        dark: lum(getComputedStyle(q(".stage")).backgroundColor) < 40,
+        same: getComputedStyle(q("#kpis")).backgroundColor === getComputedStyle(document.body).backgroundColor,
+        read: Math.abs(lum(getComputedStyle(q("#kpis .kv")).color) - lum(getComputedStyle(q("#kpis")).backgroundColor)) > 120,
+        lines: document.querySelectorAll("#lines li").length,
+        say: ED_TEXT(),
+      };
+      function ED_TEXT() { return (location.pathname.startsWith("/invest") ? q("#ilead") : q("#say .bl-t"))?.textContent.trim().length || 0; }
+    });
+    const tag = `${vw}px ${path} ${scheme} 무대:`;
+    ok(r.sw <= vw, `${tag} 가로 넘침 없음 (${r.sw})`);
+    ok(r.hit === 0 && r.clip === 0, `${tag} 겹치거나 잘린 글 없음 (겹침 ${r.hit}, 잘림 ${r.clip})`);
+    ok(r.dark && r.same && r.read, `${tag} 머리는 어둡고 숫자판은 본문 바탕 ${JSON.stringify([r.dark, r.same, r.read])}`);
+    ok(r.say > 0 && r.lines > 0, `${tag} 머리글 ${r.say}자, 나라별 한 줄 ${r.lines}개`);
+    ok(errs.length === 0, `${tag} 스크립트 오류 없음 ${JSON.stringify(errs)}`);
+    await pg.close();
+  };
+  while (cases.length) await Promise.all(cases.splice(0, 4).map(stage));
   // 투자자판 맨 위 한 화면(2026-12-13): 가로 넘침 없음, PC에서는 세 칸이 첫 화면 안에서 시작, 스크립트 오류 없음
   for (const [vw, vh] of [[390, 844], [360, 780], [800, 1000], [1100, 900], [1440, 900]]) {
     const pg = await b.newPage({ viewport: { width: vw, height: vh } });
@@ -72,7 +108,7 @@ const ok = (c, m) => { console.log(`${c ? "통과" : "실패"}  ${m}`); if (!c) 
       const tag = `${path} ${scheme}`;
       ok(r.vp.includes("viewport-fit=cover"), `${tag} viewport-fit=cover`);
       ok(r.html === r.body, `${tag} html 바탕(${r.html}) = body 바탕(${r.body})`);
-      ok(r.tc === (scheme === "dark" ? "#0b0c0e" : "#ffffff"), `${tag} theme-color ${r.tc}`);
+      ok(r.tc === "#17181c", `${tag} theme-color ${r.tc}(어두운 머리와 같은 색)`);
       ok(r.pad, `${tag} 아래 안전 영역 여백`);
       await pg.close();
     }

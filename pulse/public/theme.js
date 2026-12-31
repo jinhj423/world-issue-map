@@ -7,8 +7,6 @@
   const saved = () => { try { return localStorage.getItem("wp-theme"); } catch (e) { return null; } };
   function set(t) {
     root.dataset.theme = t;
-    const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.content = t === "dark" ? "#0B0C0E" : "#FFFFFF";
     const b = document.getElementById("theme");
     if (b) {
       const label = t === "dark" ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기";
